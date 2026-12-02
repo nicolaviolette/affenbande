@@ -7,7 +7,7 @@ function schedule(){cancelAnimationFrame(renderT);renderT=requestAnimationFrame(
 function toast(msg,icon='check'){const t=$('#toast');t.innerHTML=`<div class="toast" role="status">${ic(icon)} <span>${esc(msg)}</span></div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',3200)}
 function sheet(html){$('#sheet').innerHTML=html?`<div class="sheet" data-act="sheetbg"><div role="dialog" aria-modal="true"><button class="close" data-act="close" aria-label="Schließen">${ic('x')}</button>${html}</div></div>`:'';if(html){const f=$('#sheet [autofocus]');if(f)f.focus()}}
 ACT.close=()=>sheet('');ACT.sheetbg=(el,ev)=>{if(ev.target===el)sheet('')};
-function celebrate(list){if(!Array.isArray(list))list=[list];const one=list.length===1,st=list[0];const pk=list.reduce((a,s)=>a+(s.p||1),0);sheet(`<div style="text-align:center"><h2>${one?'Neuer Stempel!':list.length+' neue Stempel!'}</h2><div class="row" style="justify-content:center">${list.map((s,i)=>`<div class="pop" style="animation-delay:${i*.15}s">${stampSVG(s,true,one?170:96)}</div>`).join('')}</div>${one?`<p><b>${esc(st.n)}</b><br>${esc(st.d||'')}</p>`:`<p>${list.map(s=>esc(s.n)).join(' · ')}</p>`}<p class="muted">+${pk} Kartenpäckchen</p><button class="btn gold" data-act="go" data-arg="sammeln">${ic('gift')} Zu meinen Päckchen</button></div>`)}
+function celebrate(list){if(!Array.isArray(list))list=[list];const one=list.length===1,st=list[0];const pk=list.reduce((a,s)=>a+(s.p||1),0);sheet(`<div style="text-align:center"><h2>${one?'Neuer Stempel!':list.length+' neue Stempel!'}</h2><div class="row" style="justify-content:center">${list.map((s,i)=>`<div class="pop" style="animation-delay:${i*.15}s">${stampSVG(s,true,one?170:96)}</div>`).join('')}</div>${one?`<p><b>${esc(st.n)}</b><br>${esc(st.d||'')}</p>`:`<p>${list.map(s=>esc(s.n)).join(' · ')}</p>`}<p class="muted">+${pk} Kristalle für Kartenpäckchen</p><button class="btn gold" data-act="go" data-arg="sammeln">${ic('gift')} Zu meinen Päckchen</button></div>`)}
 
 const me=()=>S.me&&S.me.role==='kid'?S.me.id:null;
 const isCoach=()=>S.me&&S.me.role==='coach';
@@ -120,7 +120,7 @@ function viewBasis(){
    <div class="panel"><h3>${ic('target')} Mein Fokus</h3>${(g.focus||[]).length?(g.focus||[]).map(a=>{const ax=AXES.find(x=>x.id===a);const tp=TECH.find(t=>t.id===(AXIS_TIPS[a]||[])[0]);return `<div style="margin-bottom:10px"><b>${ax?ax.n:a}</b>${tp?`<br><span class="small">Übung: ${esc(tp.drills[0])}</span>`:''}</div>`}).join(''):`<p>Wähle 2 Dinge, die du besser machen willst.</p><button class="btn sm" data-act="go" data-arg="ziele">Fokus wählen</button>`}
      ${g.vision?`<p class="small muted" style="margin-top:8px">Mein Gipfel: „${esc(g.vision)}“</p>`:''}</div>
    <div class="panel stampbook"><h3>${ic('star')} Stempelheft</h3><p><b>${earned.length}</b> von ${defs.length} Stempeln</p><div class="row">${earned.slice(-3).map(s=>stampSVG(s,true,64)).join('')||'<span class="muted">Noch keine. Schreib deinen ersten Eintrag!</span>'}</div>
-     ${packs>0?`<button class="btn gold" style="margin-top:12px" data-act="openPackUI">${ic('gift')} ${packs} ${packs===1?'Päckchen':'Päckchen'} öffnen!</button>`:'<p class="small muted" style="margin-top:10px">Jeder Stempel bringt ein Kartenpäckchen.</p>'}</div>
+     ${packs>0?`<button class="btn gold" style="margin-top:12px" data-act="openPackUI">${ic('gift')} ${packs} ${packs===1?'Päckchen':'Päckchen'} öffnen!</button>`:`<p class="small muted" style="margin-top:10px">Stempel bringen Kristalle. Für 2 Kristalle gibt es ein Kartenpäckchen (${crystalsLeft(id)} von 2).</p>`}</div>
    <div class="panel"><h3>${ic('bolt')} Challenge</h3>${chs.length?chs.map(([cid,c])=>`<div style="margin-bottom:10px"><b>${esc(c.title)}</b><br><span class="small">${esc(c.desc)}</span><br><span class="small muted">bis ${fmt(c.to)}</span> ${(c.done||{})[id]?'<span class="chip easy">geschafft</span>':'<span class="chip">offen</span>'}</div>`).join(''):'<p class="muted">Gerade keine Challenge. Deine Trainerin denkt sich bestimmt bald eine aus!</p>'}</div>
    <div class="panel"><h3>${ic('rope')} Post für dich</h3>${notes.map(e=>`<div class="coachnote">${avatar('monkey','#ffc93c',36)}<div><b>Trainerin</b> zu ${fmt(e.date)}:<br>${esc(e.coach.text)}</div></div>`).join('')}
      ${reqs.map(f=>`<p>${kidAv(f.from,28)} <b>${esc(kidName(f.from))}</b> möchte mit dir befreundet sein. <button class="btn sm" data-act="friendOk" data-arg="${esc(f.id)}">Annehmen</button></p>`).join('')}
@@ -139,14 +139,16 @@ function techSheet(tid){const t=TECH.find(x=>x.id===tid);if(!t)return;const lv=m
   <h3 style="margin-top:14px">Wann üben wir das?</h3><p>${WEEKS.filter(w=>w.tech===t.name||(t.name.startsWith(w.tech)&&w.tech)).map(w=>'Woche ab '+fmtS(w.start)).join(' · ')||'Immer wieder zwischendurch.'}</p>`)}
 
 /* ---------- Tagebuch ---------- */
+function chipList(arr){return (arr||[]).length?`<div class="row" style="gap:6px;margin:2px 0">${arr.map(x=>`<span class="chip wrap">${esc(x)}</span>`).join('')}</div>`:''}
 function entryHTML(e,kid,coachMode){
   const typ={training:'Training',comp:'Wettkampf',free:'Frei'}[e.type]||'Eintrag';
-  const t=trainingOn(e.date);const fields=e.type==='comp'?[['Platz',e.place?`${e.place}${e.of?' von '+e.of:''}`:''],['Das hat gut geklappt',e.good],['Nächstes Mal mache ich anders',e.change],['Das habe ich über mich gelernt',e.learned]]
-    :[['Was wir gemacht haben',e.did],['Das lief richtig gut',e.good],['Das war schwierig',e.hard],['Das nehme ich mit',e.learned]];
+  const t=trainingOn(e.date);
+  const fields=e.type==='comp'?[['Platz',e.place?`${e.place}${e.of?' von '+e.of:''}${e.wertung?' · Wertung '+e.wertung:''}${e.ak?' · '+e.ak:''}`:(e.wertung?'Wertung '+e.wertung:''),null],['Das hat gut geklappt',e.good,e.goodC],['Das mache ich nächstes Mal anders',e.change,e.changeC],['Was ich daraus gelernt habe',e.learned,e.learnC]]
+    :[['Was wir gemacht haben',e.did,e.didC],['Das lief gut',e.good,e.goodC],['Schwierig oder nächstes Mal besser',e.hard,e.hardC],['Was ich daraus gelernt habe',e.learned,e.learnC]];
   return `<article class="entry"><div>${moodFace(e.mood||3,52)}</div><div>
   <div class="meta"><b>${fmtL(e.date)}</b><span class="chip">${typ}</span>${t&&e.type==='training'?`<span class="chip ${t.kind}">${t.kind==='B'?'Bouldern':'Seil & Speed'}</span>`:''}${e.type==='comp'?(e.disc||[]).map(d=>`<span class="chip ${d}">${DISC[d].n}</span>`).join(''):''}${e.compName?`<b>${esc(e.compName)}</b>`:''}</div>
-  <dl>${fields.filter(f=>f[1]).map(f=>`<div><dt>${f[0]}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>
-  <div class="row small muted" style="margin-top:6px">${e.boulders?`<span>${e.boulders} Boulder/Routen</span>`:''}${e.hardest?`<span>Schwerste: ${esc(e.hardest)}</span>`:''}${e.borg?`<span>Anstrengung ${e.borg}/10</span>`:''}${e.nerv?`<span>Nervosität ${e.nerv}/5</span>`:''}</div>
+  <dl>${fields.filter(f=>f[1]||(f[2]||[]).length).map(f=>`<div><dt>${f[0]}</dt><dd>${chipList(f[2])}${f[1]?esc(f[1]):''}</dd></div>`).join('')}</dl>
+  <div class="row small muted" style="margin-top:6px">${e.boulders?`<span>${e.boulders} Boulder/Routen geschafft</span>`:''}${e.hardest?`<span>Schwerste: ${esc(e.hardest)}</span>`:''}${e.borg?`<span>Training insgesamt: ${e.borg}/10 (${BORG[e.borg]})</span>`:''}${e.nerv?`<span>Nervosität ${e.nerv}/5</span>`:''}</div>
   ${(e.pain||[]).length?`<p class="flag">${ic('heart',16)} Schmerzen: ${esc(e.pain.join(', '))}</p>`:''}
   ${e.coach&&e.coach.text?`<div class="coachnote">${avatar('monkey','#ffc93c',36)}<div><b>Trainerin:</b> ${esc(e.coach.text)}</div></div>`:''}
   <div class="row" style="margin-top:10px">${coachMode?`<button class="btn sm" data-act="comment" data-arg="${esc(kid)}|${esc(e.id)}">${ic('pen',16)} ${e.coach&&e.coach.text?'Kommentar ändern':'Kommentieren'}</button>`:`<button class="btn sm ghost" data-act="editEntry" data-arg="${esc(e.id)}">${ic('pen',16)} Bearbeiten</button><button class="btn sm ghost" data-act="delEntry" data-arg="${esc(e.id)}">${ic('x',16)} Löschen</button>`}</div>
@@ -157,44 +159,58 @@ function viewTagebuch(){
   return hero('Mein Tagebuch','Was du aufschreibst, sehen nur du und deine Trainerin.',1)+`<div class="wrap page">
   <div class="spread" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Filter">${[['alle','Alle'],['training','Training'],['comp','Wettkampf'],['free','Frei']].map(([k,n])=>`<button data-act="tagF" data-arg="${k}" aria-pressed="${f===k}">${n}</button>`).join('')}</div>
   <div class="row"><button class="btn" data-act="newEntry">${ic('plus')} Training</button><button class="btn ghost" data-act="newComp">${ic('medal')} Wettkampf</button><button class="btn ghost" data-act="newFree">${ic('pen')} Frei</button></div></div>
-  <div class="grid">${es.length?es.map(e=>entryHTML(e,id)).join(''):`<div class="empty">Noch keine Einträge. Nach jedem Training ein paar Sätze, und dein Stempelheft füllt sich!</div>`}</div></div>`;
+  <div class="grid">${es.length?es.map(e=>entryHTML(e,id)).join(''):`<div class="empty">Noch keine Einträge. Nach dem Training reichen ein paar Klicks.</div>`}</div></div>`;
 }
 ACT.tagF=el=>{S.tagFilter=el.dataset.arg;render()};
 let draft=null;
+function techOpts(date){const t=trainingOn(date);const tc=t&&TECH.find(x=>x.name===t.tech||(t.tech&&x.name.startsWith(t.tech)));return tc?tc.core.slice(0,3).map(c=>'Technik: '+c):[]}
+function didOpts(date){const t=trainingOn(date);if(!t)return [];return t.content.split(/[·,]/).map(x=>x.replace(/^\s*(Speed|Seil):\s*/,'').trim()).filter(Boolean).concat(t.tech?['Technik der Woche: '+t.tech]:[])}
+function optsFor(k){const d=draft.date;if(k==='did')return didOpts(d);if(k==='good')return [...techOpts(d),...OPT.good];if(k==='hard')return OPT.hard;if(k==='learn')return OPT.learn;if(k==='cgood')return OPT.cgood;if(k==='cchange')return OPT.cchange;if(k==='clearn')return OPT.clearn;return []}
+const CHIPKEY={did:'didC',good:'goodC',hard:'hardC',learn:'learnC',cgood:'goodC',cchange:'changeC',clearn:'learnC'};
+function chipsField(k,label,hint,txtId,txtVal){const opts=optsFor(k);const sel=draft[CHIPKEY[k]]||[];
+  return `<div class="field"><span>${label}</span>${hint?`<small class="muted">${hint}</small>`:''}<div class="seg">${opts.map((o,i)=>`<button type="button" data-act="chip" data-arg="${k}|${i}" aria-pressed="${sel.includes(o)}">${esc(o)}</button>`).join('')}</div>
+  <textarea id="${txtId}" rows="2" style="min-height:52px" placeholder="Eigene Worte (freiwillig)">${esc(txtVal||'')}</textarea></div>`}
+function gradeSelect(kind,val){const opt=(arr,pre)=>arr.map(g=>{const v=pre+g;return `<option value="${esc(v)}" ${val===v?'selected':''}>${esc(g)}</option>`}).join('');
+  const route=`<optgroup label="Route (UIAA)">${opt(GRADES_UIAA,'UIAA ')}</optgroup>`,boulder=`<optgroup label="Boulder (Fb)">${opt(GRADES_FB,'Fb ')}</optgroup><optgroup label="Boulder nach Hallenfarbe">${opt(HALL_COLORS,'Farbe ')}</optgroup>`;
+  return `<select id="en-hardest"><option value="">weiß nicht</option>${kind==='B'?boulder:kind==='L'?route:route+boulder}</select>`}
 function entrySheet(){
+  const box=document.querySelector('#sheet .sheet>div');const sc=box?box.scrollTop:0;
   const e=draft;const recent=TRAININGS.filter(t=>t.d<=TODAY()&&daysBetween(t.d,TODAY())<=28).reverse();
-  const t=trainingOn(e.date);const isC=e.type==='comp',isF=e.type==='free';
-  const comps=allComps();
-  sheet(`<h2>${isC?'Wettkampf-Eintrag':isF?'Freier Eintrag':'Training-Eintrag'}</h2><form data-form="entry">
+  const t=trainingOn(e.date);const isC=e.type==='comp',isF=e.type==='free';const comps=allComps();
+  sheet(`<h2>${isC?'Wettkampf-Eintrag':isF?'Freier Eintrag':'Training-Eintrag'}</h2><p class="small muted" style="margin-top:-4px">Tippe an, was passt. Mehrere Antworten sind möglich, eigene Worte sind freiwillig.</p><form data-form="entry">
   ${isC?`<label class="field"><span>Welcher Wettkampf?</span><select id="en-comp"><option value="">Anderer Wettkampf</option>${comps.map(c=>`<option value="${esc(c.id)}" ${e.compId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
    <label class="field"><span>Name (falls anderer)</span><input id="en-cname" type="text" value="${esc(e.compName||'')}"></label>
    <label class="field"><span>Datum</span><input id="en-date" type="date" value="${esc(e.date)}"></label>
    <div class="field"><span>Disziplin</span><div class="seg">${Object.entries(DISC).map(([k,d])=>`<button type="button" data-act="toggleDisc" data-arg="${k}" aria-pressed="${(e.disc||[]).includes(k)}">${d.n}</button>`).join('')}</div></div>
-   <div class="grid g2"><label class="field"><span>Mein Platz</span><input id="en-place" type="number" min="1" inputmode="numeric" value="${esc(e.place||'')}"></label><label class="field"><span>Von wie vielen?</span><input id="en-of" type="number" min="1" inputmode="numeric" value="${esc(e.of||'')}"></label></div>`
+   <div class="grid g2"><div class="field"><span>Wertung</span><div class="seg">${['Mädchen und Jungen getrennt','gemischt'].map(w=>`<button type="button" data-act="wertung" data-arg="${w}" aria-pressed="${e.wertung===w}">${w}</button>`).join('')}</div></div>
+   <label class="field"><span>Altersklasse</span><select id="en-ak"><option value="">–</option>${['U9','U11','U13','U15','U17'].map(a=>`<option ${e.ak===a?'selected':''}>${a}</option>`).join('')}</select></label></div>
+   <div class="grid g2"><label class="field"><span>Mein Platz in meiner Wertung</span><input id="en-place" type="number" min="1" inputmode="numeric" value="${esc(e.place||'')}"></label><label class="field"><span>Teilnehmende in meiner Wertung</span><input id="en-of" type="number" min="1" inputmode="numeric" value="${esc(e.of||'')}"></label></div>`
   :isF?`<label class="field"><span>Datum</span><input id="en-date" type="date" value="${esc(e.date)}"></label>`
-  :`<label class="field"><span>Welches Training?</span><select id="en-date">${recent.map(r=>`<option value="${r.d}" ${r.d===e.date?'selected':''}>${fmt(r.d)} · ${r.label}</option>`).join('')}</select></label>
-   ${t?`<div class="panel blue small" style="margin-bottom:14px"><b>Im Plan:</b> ${esc(t.content)}${t.tech?`<br><b>Technik:</b> ${esc(t.tech)}`:''}</div>`:''}`}
-  <div class="field"><span>Wie war's?</span><div class="moods">${[1,2,3,4,5].map(n=>`<button type="button" data-act="mood" data-arg="${n}" aria-pressed="${e.mood===n}">${moodFace(n,44)}${MOODN[n-1]}</button>`).join('')}</div></div>
-  ${isC?`<label class="field"><span>Wie nervös war ich? (${e.nerv||3}/5)</span><input id="en-nerv" type="range" min="1" max="5" value="${e.nerv||3}"></label>
-   <label class="field"><span>Was hat gut geklappt?</span><textarea id="en-good">${esc(e.good||'')}</textarea></label>
-   <label class="field"><span>Was mache ich nächstes Mal anders?</span><textarea id="en-change">${esc(e.change||'')}</textarea></label>
-   <label class="field"><span>Was habe ich über mich gelernt?</span><textarea id="en-learned">${esc(e.learned||'')}</textarea></label>`
-  :`${isF?'':`<label class="field"><span>Was haben wir gemacht?</span><textarea id="en-did">${esc(e.did||'')}</textarea></label>`}
-   <label class="field"><span>Das lief richtig gut</span><textarea id="en-good">${esc(e.good||'')}</textarea></label>
-   <label class="field"><span>Das war schwierig</span><textarea id="en-hard">${esc(e.hard||'')}</textarea></label>
-   <label class="field"><span>Das nehme ich mit (gelernt)</span><textarea id="en-learned">${esc(e.learned||'')}</textarea></label>
-   <div class="grid g2"><label class="field"><span>Boulder/Routen geschafft</span><input id="en-boulders" type="number" min="0" inputmode="numeric" value="${esc(e.boulders||'')}"></label><label class="field"><span>Schwierigste (Grad/Farbe)</span><input id="en-hardest" type="text" value="${esc(e.hardest||'')}"></label></div>
-   <label class="field"><span>Wie anstrengend? (${e.borg||5}/10: ${['','sehr leicht','leicht','mittel','etwas anstrengend','anstrengend','schwer','schwer','sehr schwer','sehr schwer','maximal'][e.borg||5]})</span><input id="en-borg" type="range" min="1" max="10" value="${e.borg||5}"></label>`}
+  :`<label class="field"><span>Welches Training?</span><select id="en-date">${recent.map(r=>`<option value="${r.d}" ${r.d===e.date?'selected':''}>${fmt(r.d)} · ${r.label}</option>`).join('')}</select></label>`}
+  <div class="field"><span>Wie ging es dir ${isC?'beim Wettkampf':'heute'}?</span><div class="moods">${[1,2,3,4,5].map(n=>`<button type="button" data-act="mood" data-arg="${n}" aria-pressed="${e.mood===n}">${moodFace(n,44)}${MOODN[n-1]}</button>`).join('')}</div></div>
+  ${isC?`<label class="field"><span>Wie aufgeregt warst du vorher? (${e.nerv||3}/5)</span><input id="en-nerv" type="range" min="1" max="5" value="${e.nerv||3}"></label>
+   ${chipsField('cgood','Was hat gut geklappt?','','en-good',e.good)}
+   ${chipsField('cchange','Was mache ich nächstes Mal anders?','Das ist kein Fehler, sondern dein nächster Trainingsschritt.','en-change',e.change)}
+   ${chipsField('clearn','Was habe ich daraus gelernt?','','en-learned',e.learned)}`
+  :`${isF?'':chipsField('did','Was haben wir gemacht?','Aus dem Trainingsplan für diesen Tag.','en-did',e.did)}
+   ${chipsField('good','Was lief gut?','','en-good',e.good)}
+   ${chipsField('hard','Was war schwierig oder kann ich nächstes Mal besser machen?','Schwierige Stellen zeigen dir, woran du als Nächstes arbeitest.','en-hard',e.hard)}
+   ${chipsField('learn','Was habe ich daraus gelernt?','','en-learned',e.learned)}
+   <div class="grid g2"><label class="field"><span>Wie viele Boulder oder Routen hast du geschafft?</span><input id="en-boulders" type="number" min="0" inputmode="numeric" value="${esc(e.boulders||'')}"></label><label class="field"><span>${t&&t.kind==='B'?'Schwerster geschaffter Boulder':t&&t.kind==='L'?'Schwerste geschaffte Route':'Schwerste geschaffte Route oder Boulder'}</span>${gradeSelect(isF?'':t&&t.kind,e.hardest)}</label></div>
+   <label class="field"><span>Wie anstrengend war das ganze Training für dich? (${e.borg||5}/10: ${BORG[e.borg||5]})</span><input id="en-borg" type="range" min="1" max="10" value="${e.borg||5}"></label>`}
   <div class="field"><span>Tut irgendwas weh?</span><div class="seg">${['Finger','Schulter','Ellbogen','Haut','Knie','Fuß'].map(p=>`<button type="button" data-act="pain" data-arg="${p}" aria-pressed="${(e.pain||[]).includes(p)}">${p}</button>`).join('')}</div></div>
   ${(e.pain||[]).includes('Finger')?`<div class="warnbox" style="margin-bottom:14px">${ic('heart')} <span>Finger tun weh? Sag es sofort deiner Trainerin! Dann gibt es eine Woche Kletterpause, damit deine Wachstumsfugen heilen.</span></div>`:(e.pain||[]).length?`<div class="warnbox" style="margin-bottom:14px">${ic('heart')} <span>Sag deiner Trainerin Bescheid, wenn etwas wehtut.</span></div>`:''}
   <button class="btn" type="submit">${ic('check')} Speichern</button></form>`);
+  const nb=document.querySelector('#sheet .sheet>div');if(nb&&sc)nb.scrollTop=sc;
 }
 function readDraft(){const v=id=>{const x=document.getElementById(id);return x?x.value:undefined};
-  ['date','did','good','hard','learned','change','hardest'].forEach(k=>{const x=v('en-'+k);if(x!==undefined)draft[k]=x});
+  ['date','did','good','hard','learned','change','hardest','ak'].forEach(k=>{const x=v('en-'+k);if(x!==undefined)draft[k]=x});
   ['boulders','borg','place','of','nerv'].forEach(k=>{const x=v('en-'+k);if(x!==undefined)draft[k]=x===''?'':Number(x)});
-  const c=v('en-comp');if(c!==undefined){draft.compId=c;const cc=allComps().find(x=>x.id===c);draft.compName=cc?cc.name:v('en-cname');if(cc&&!(draft.disc||[]).length)draft.disc=[...cc.disc]}}
-ACT.newEntry=el=>{const lt=lastTraining();draft={type:'training',date:(el&&el.dataset.arg)||(lt?lt.d:TODAY()),mood:4,borg:5,pain:[]};const t=trainingOn(draft.date);if(t)draft.did=t.content;entrySheet()};
-ACT.newComp=()=>{draft={type:'comp',date:TODAY(),mood:4,nerv:3,disc:[],pain:[]};entrySheet()};
+  const c=v('en-comp');if(c!==undefined){draft.compId=c;const cc=allComps().find(x=>x.id===c);draft.compName=cc?cc.name:v('en-cname');if(cc&&!(draft.disc||[]).length)draft.disc=[...cc.disc];if(cc&&cc.wertung&&!draft.wertung)draft.wertung=cc.wertung}}
+ACT.chip=el=>{const [k,i]=el.dataset.arg.split('|');const o=optsFor(k)[Number(i)];const key=CHIPKEY[k];const cur=draft[key]||[];draft[key]=cur.includes(o)?cur.filter(x=>x!==o):[...cur,o];el.setAttribute('aria-pressed',draft[key].includes(o))};
+ACT.wertung=el=>{readDraft();draft.wertung=draft.wertung===el.dataset.arg?'':el.dataset.arg;entrySheet()};
+ACT.newEntry=el=>{const lt=lastTraining();draft={type:'training',date:(el&&el.dataset.arg)||(lt?lt.d:TODAY()),mood:4,borg:5,pain:[],didC:[]};draft.didC=didOpts(draft.date);entrySheet()};
+ACT.newComp=()=>{draft={type:'comp',date:TODAY(),mood:4,nerv:3,disc:[],pain:[],ak:(S.kids[me()]||{}).ak||''};entrySheet()};
 ACT.newFree=()=>{draft={type:'free',date:TODAY(),mood:4,pain:[]};entrySheet()};
 ACT.editEntry=el=>{const e=(S.entries[me()]||[]).find(x=>x.id===el.dataset.arg);if(!e)return;draft=clone(e);entrySheet()};
 ACT.delEntry=el=>sheet(`<h2>Eintrag löschen?</h2><p>Der Eintrag ist dann weg.</p><div class="row"><button class="btn red" data-act="delEntryOk" data-arg="${esc(el.dataset.arg)}">Löschen</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`);
@@ -203,8 +219,8 @@ ACT.mood=el=>{readDraft();draft.mood=Number(el.dataset.arg);entrySheet()};
 ACT.pain=el=>{readDraft();const p=el.dataset.arg;draft.pain=(draft.pain||[]).includes(p)?draft.pain.filter(x=>x!==p):[...(draft.pain||[]),p];entrySheet()};
 ACT.toggleDisc=el=>{readDraft();const p=el.dataset.arg;draft.disc=(draft.disc||[]).includes(p)?draft.disc.filter(x=>x!==p):[...(draft.disc||[]),p];entrySheet()};
 document.addEventListener('input',e=>{const t=e.target;if(t.type==='range'&&/^en-/.test(t.id)){const lab=t.closest('label').querySelector('span');const v=Number(t.value);
-  if(t.id==='en-borg')lab.textContent=`Wie anstrengend? (${v}/10: ${['','sehr leicht','leicht','mittel','etwas anstrengend','anstrengend','schwer','schwer','sehr schwer','sehr schwer','maximal'][v]})`;if(t.id==='en-nerv')lab.textContent=`Wie nervös war ich? (${v}/5)`}});
-document.addEventListener('change',e=>{if(e.target.id==='en-date'&&draft&&draft.type==='training'){readDraft();const t=trainingOn(draft.date);if(t)draft.did=t.content;entrySheet()}});
+  if(t.id==='en-borg')lab.textContent=`Wie anstrengend war das ganze Training für dich? (${v}/10: ${BORG[v]})`;if(t.id==='en-nerv')lab.textContent=`Wie aufgeregt warst du vorher? (${v}/5)`}});
+document.addEventListener('change',e=>{if(e.target.id==='en-date'&&draft&&draft.type==='training'){readDraft();draft.didC=didOpts(draft.date);draft.goodC=(draft.goodC||[]).filter(x=>!x.startsWith('Technik: '));entrySheet()}});
 FORMS.entry=async()=>{readDraft();const id=me();const eid=draft.id||uid();const d={...draft};delete d.id;d.at=d.at||Date.now();d.upd=Date.now();
   if(d.type==='comp'&&!d.compName)return toast('Wie heißt der Wettkampf?','x');
   sheet('');await save(`kids/${id}/entries/${eid}`,d);toast(draft.id?'Gespeichert!':'Eingetragen! Super gemacht.');draft=null;setTimeout(()=>syncStamps(id,true),500)};
@@ -284,7 +300,7 @@ ACT.calF=el=>{const k=el.dataset.arg;S.calFilter[k]=S.calFilter[k]?0:1;render()}
 ACT.calDay=el=>{const s=el.dataset.arg;const ev=calEvents(s);const t=trainingOn(s);const ss=S.sessions[s];
   sheet(`<h2>${fmtL(s)}</h2>${ev.length?'':'<p class="muted">Kein Training an diesem Tag.</p>'}
   ${t?`<div class="panel" style="margin-bottom:12px"><h3><span class="unit" style="background:${t.kind==='B'?'var(--boulder)':'var(--lead)'}">${t.kind==='B'?'Mo':'Mi'}</span> ${t.label} · 16:30–19:00</h3>${t.phase&&phaseOf(t.phase)?`<p><span class="chip">${phaseOf(t.phase).camp}: ${phaseOf(t.phase).name}</span> ${typeChip(t.type)}</p>`:''}<p>${esc(t.content)}</p>${t.tech?`<p><b>Technik:</b> ${esc(t.tech)}</p>`:''}${ss?`<p>${ss.status==='cancel'?'<b>Ausgefallen</b>':'<span class="chip easy">gemacht</span>'}</p>${ss.kids?`<div class="coachnote">${avatar('monkey','#ffc93c',32)}<div>${esc(ss.kids)}</div></div>`:''}`:''}</div>`:''}
-  ${ev.filter(e=>e.comp).map(e=>{const c=e.comp;return `<div class="panel" style="margin-bottom:12px"><h3>${ic('medal')} ${esc(c.name)}</h3><p>${c.tentative?'Termin noch offen: voraussichtlich Woche ab '+fmtS(c.start):fmtL(c.start)+(c.end!==c.start?' – '+fmtL(c.end):'')}</p><div class="row">${(c.disc||[]).map(d=>`<span class="chip ${d}">${DISC[d].n}</span>`).join('')}<span class="chip">${esc(c.rank||'')}</span></div>${c.place?`<p style="margin-top:8px"><b>Ort:</b> ${esc(c.place)}</p>`:''}${c.note?`<p>${esc(c.note)}</p>`:''}</div>`}).join('')}
+  ${ev.filter(e=>e.comp).map(e=>{const c=e.comp;return `<div class="panel" style="margin-bottom:12px"><h3>${ic('medal')} ${esc(c.name)}</h3><p>${c.tentative?'Termin noch offen: voraussichtlich Woche ab '+fmtS(c.start):fmtL(c.start)+(c.end!==c.start?' – '+fmtL(c.end):'')}</p><div class="row">${(c.disc||[]).map(d=>`<span class="chip ${d}">${DISC[d].n}</span>`).join('')}<span class="chip">${esc(c.rank||'')}</span></div>${c.place?`<p style="margin-top:8px"><b>Ort:</b> ${esc(c.place)}</p>`:''}${c.wertung?`<p><b>Wertung:</b> ${esc(c.wertung)}</p>`:''}${c.note?`<p>${esc(c.note)}</p>`:''}</div>`}).join('')}
   ${ev.filter(e=>e.c==='F'||e.c==='X').map(e=>`<p><b>${esc(e.txt)}</b>${e.c==='F'?' · kein Training':''}</p>`).join('')}`)};
 
 /* ---------- Ziele ---------- */

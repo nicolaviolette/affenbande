@@ -260,3 +260,5 @@ details summary{cursor:pointer;min-height:32px}
 .bnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 @media(max-width:1400px) and (min-width:861px){.nav .ic{display:none}.nav button{padding:8px 9px}}
 .bnav button{font-size:10.5px}
+.chip.wrap{white-space:normal;font-weight:700}
+.field>small{font-size:14px;margin-top:-4px}

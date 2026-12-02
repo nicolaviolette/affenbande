@@ -116,7 +116,7 @@ function attendance(kid){
 function stampCtx(kid){
   const es=S.entries[kid]||[];const g=goalsOf(kid);const gm=game(kid);const a=attendance(kid);
   const comps=es.filter(e=>e.type==='comp');const discs=new Set();comps.forEach(e=>(e.disc||[]).forEach(x=>discs.add(x)));
-  return{entries:es.length,learned:es.filter(e=>(e.learned||'').trim().length>2).length,vision:(g.vision||'').trim().length>5,
+  return{entries:es.length,learned:es.filter(e=>(e.learned||'').trim().length>2||(e.learnC||[]).length).length,vision:(g.vision||'').trim().length>5,
     goals:(g.goals||[]).length,goalsDone:(g.goals||[]).filter(x=>x.done).length,focus:(g.focus||[]).length,
     att:a.att,streak:a.best,phases:a.phases,techSafe:Object.values(techOf(kid).levels).filter(v=>v>=3).length,
     comps:comps.length,compDiscs:discs.size,friends:S.friends.filter(f=>f.status==='ok'&&(f.a===kid||f.b===kid)).length,
@@ -127,7 +127,10 @@ function stampDefs(kid){
   const gm=game(kid);const extra=Object.entries(gm.stamps).filter(([id])=>/^(m_|ch_)/.test(id)).map(([id,v])=>({id,n:v.n,k:v.k||'Trainerin',ico:v.ico||'star',p:v.p||1,d:v.d||'',manual:1}));
   return [...STAMPS,...extra];
 }
-const packsAvail=kid=>{const gm=game(kid);return Object.values(gm.stamps).reduce((a,s)=>a+(s.p||0),0)+(gm.bonus||0)-(gm.opened||0)};
+const PACK_COST=2,PACK_SIZE=2;
+const crystals=kid=>{const gm=game(kid);return Object.values(gm.stamps).reduce((a,s)=>a+(s.p||0),0)+(gm.bonus||0)*PACK_COST};
+const packsAvail=kid=>Math.max(0,Math.floor(crystals(kid)/PACK_COST)-(game(kid).opened||0));
+const crystalsLeft=kid=>{const c=crystals(kid)-(game(kid).opened||0)*PACK_COST;return c<0?0:c%PACK_COST};
 let syncing={};
 async function syncStamps(kid,announce){
   if(!S.canWrite||syncing[kid]||!S.state[kid]&&!S.entries[kid])return;
@@ -140,13 +143,12 @@ async function syncStamps(kid,announce){
 function drawCard(owned){
   let roll=Math.random()*100,r=1,acc=0;for(let i=4;i>=1;i--){acc+=RAR[i].w;if(roll<acc){r=i;break}}
   const pool=CARDS.filter(c=>c.r===r);let pick=pool[Math.floor(Math.random()*pool.length)];
-  if(owned[pick.id]){const alt=pool[Math.floor(Math.random()*pool.length)];if(!owned[alt.id])pick=alt}
   return pick;
 }
 async function openPack(kid){
   if(packsAvail(kid)<1)return [];
   const gm=game(kid);const cards={...gm.cards};const got=[];
-  for(let i=0;i<3;i++){const c=drawCard(cards);got.push({id:c.id,isNew:!cards[c.id]});cards[c.id]=(cards[c.id]||0)+1}
+  for(let i=0;i<PACK_SIZE;i++){const c=drawCard(cards);got.push({id:c.id,isNew:!cards[c.id]});cards[c.id]=(cards[c.id]||0)+1}
   await save(`kids/${kid}/state/game`,{...gm,cards,opened:(gm.opened||0)+1});
   return got;
 }
@@ -168,14 +170,14 @@ function seedDemo(db){
     ['2026-11-23','training',4,'Sticky Fingers, 20 Boulder in 20 min','Ich habe 17 Boulder geschafft','Sloper sind schwer','Beim Sloper den Arm lang lassen',''],
     ['2026-11-30','training',5,'Ohne Hände klettern, Flags, Drop knee','Drop knee am gelben Boulder!','Outside Flag fühlt sich komisch an','Bauchnabel über die Zehen','']];
   kids.forEach(([id],ki)=>{
-    L.forEach((e,i)=>{if((i+ki)%4===3)return;set(`kids/${id}/entries/e${i}`,{type:e[1],date:e[0],mood:Math.max(1,Math.min(5,e[2]-(ki%3===2?1:0))),energy:3+(i%3),did:e[3],good:e[4],hard:e[5],learned:e[6],boulders:10+i*2+ki,hardest:['4a','4b','4c','5a','5a+'][Math.min(4,i)],borg:4+(i%3),pain:ki===3&&i===4?['Finger']:[],at:Date.now()-(10-i)*1e8,
+    L.forEach((e,i)=>{if((i+ki)%4===3)return;set(`kids/${id}/entries/e${i}`,{type:e[1],date:e[0],mood:Math.max(1,Math.min(5,e[2]-(ki%3===2?1:0))),energy:3+(i%3),did:e[3],good:e[4],hard:e[5],learned:e[6],boulders:10+i*2+ki,hardest:(trainingOn(e[0])||{}).kind==='B'?['Fb 4','Fb 4+','Fb 5','Fb 5+','Fb 6A'][Math.min(4,i)]:['UIAA 5-','UIAA 5','UIAA 5+','UIAA 6-','UIAA 6'][Math.min(4,i)],goodC:[OPT.good[i%OPT.good.length]],hardC:[OPT.hard[(i+ki)%OPT.hard.length]],learnC:[OPT.learn[(i+ki)%OPT.learn.length]],borg:4+(i%3),pain:ki===3&&i===4?['Finger']:[],at:Date.now()-(10-i)*1e8,
       coach:i===1&&ki<3?{text:'Richtig gut beobachtet! Leise Füße sind dein Superpower.',at:Date.now()-5e7}:null})});
     set(`kids/${id}/state/goals`,{vision:ki===0?'Ich will bei den Kids Masters ins Finale und irgendwann am Fels eine 7a klettern.':ki===1?'Ich will die Speedroute unter 10 Sekunden schaffen.':'',why:ki===0?'Weil Klettern mir das Gefühl gibt, fliegen zu können.':'',
       goals:ki<3?[{id:'g1',txt:'Junior Jam Finale erreichen',disc:'B',kind:'Ergebnis',done:false},{id:'g2',txt:'Heelhook sicher können',disc:'B',kind:'Lernen',done:ki===0},{id:'g3',txt:'Vorstiegsschein machen',disc:'L',kind:'Lernen',done:false}]:[],
       self:{fuss:3+(ki%2),greif:3,eindreh:2+(ki%3),dyn:4-(ki%2),kraft:3,ausd:2+(ki%2),kopf:3-(ki%2),taktik:2},coachRate:ki<2?{fuss:4,greif:3,eindreh:3,dyn:3,kraft:3,ausd:2,kopf:4,taktik:2}:{},
       focus:ki<4?['taktik','ausd']:[],coachNote:ki===0?'Starke Füße! Jetzt üben wir Routen lesen, damit du im Wettkampf ruhig bleibst.':''});
     set(`kids/${id}/state/tech`,{levels:{fall:2+(ki%2),fuss1:ki%3===0?3:2,fuss2:1+(ki%2),greif:2,eindreh:1,sichern:2+(ki%2),speed1:1}});
-    const cards={};CARDS.filter((c,j)=>(j*3+ki)%5===0&&c.r<3).forEach(c=>cards[c.id]=1+((ki+c.id.length)%3===0?1:0));
+    const cards={};CARDS.filter((c,j)=>(j*3+ki)%7===0&&c.r<3).forEach(c=>cards[c.id]=1+((ki+c.id.length)%3===0?1:0));
     set(`kids/${id}/state/game`,{stamps:{},cards,opened:1,bonus:0,qwins:ki%2});
   });
   set('friends/lena__mats',{a:'lena',b:'mats',from:'lena',status:'ok',at:Date.now()});

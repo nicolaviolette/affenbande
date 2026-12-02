@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Affen-Strike</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE  Spiel für Kinder: schnell, laut, bunt, aber fair
+   IDEA   Counter-Strike in der Kletterhalle: Runden, Kaufphase, zwei Teams, Gipfelfahne statt Bombe, Chalk-Bälle statt Waffen
+   PICTURE die Halle von oben: Kletterwände als Mauern, Boulderblöcke als Deckung, Matten A und B
+   COLOUR Hallenboden Grau-Blau, Team Kletterer Orange, Team Hüter Blau, Chalk Weiß, Bananen Gelb
+   TYPE   Baloo 2 + Nunito
+   LAYOUT Vollbild-Spielfeld, oben Spielstand und Zeit, unten Leben, Bananen, Karte */
+html,body{height:100%;margin:0;overflow:hidden;background:#0e1828;font:16px/1.4 "Nunito",system-ui,sans-serif;color:#1b2434;-webkit-user-select:none;user-select:none}
+*{box-sizing:border-box;min-width:0}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:crosshair}
+.hud{position:fixed;z-index:5;pointer-events:none}
+#score{top:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;font:800 22px "Baloo 2",sans-serif;color:#fff}
+#score .t{padding:4px 14px;border-radius:12px;white-space:nowrap}
+#score .k{background:#ff7a1a}#score .h{background:#1f8fd0}
+#clock{background:#fff;color:#1b2434;border-radius:12px;padding:4px 12px;min-width:74px;text-align:center}
+#phase{top:58px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);border-radius:999px;padding:4px 14px;font-weight:800;font-size:14px;white-space:nowrap}
+#me{left:12px;bottom:12px;background:rgba(255,255,255,.95);border-radius:16px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-weight:800}
+#me .hp{width:120px;height:12px;border-radius:999px;background:#e3e8f0;overflow:hidden}#me .hp i{display:block;height:100%;background:#2f9e6a}
+#feed{top:10px;right:12px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-weight:800;font-size:13px}
+#feed div{background:rgba(255,255,255,.92);border-radius:10px;padding:3px 10px}
+#hint{bottom:12px;right:12px;background:rgba(255,255,255,.92);border-radius:14px;padding:8px 12px;font-size:13px;font-weight:700;max-width:280px}
+kbd{background:#eef3fb;border-radius:6px;padding:0 5px;border:1px solid #d5deea;font:800 12px Nunito}
+.ov{position:fixed;inset:0;z-index:20;background:rgba(8,16,32,.55);display:grid;place-items:center;padding:14px}
+.ov>div{background:#fff;border-radius:22px;max-width:860px;width:100%;max-height:calc(100% - 20px);overflow:auto;padding:20px}
+h1,h2{font:800 34px/1.05 "Baloo 2",sans-serif;margin:0 0 6px}h2{font-size:24px;margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.cd{border:4px solid var(--c);border-radius:14px;padding:8px;background:#fffdf6;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.cd[aria-pressed=true]{outline:4px solid #ffc93c;outline-offset:2px}
+.cd b{font:800 16px/1.1 "Baloo 2";display:block}.cd .ty{font-size:11px;font-weight:800;color:#fff;background:var(--c);border-radius:999px;padding:0 7px;display:inline-block;margin:3px 0}
+.cd .st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;text-align:center;font-size:10px;font-weight:800;color:#556}.cd .st span{background:#f1f4f9;border-radius:5px}.cd .st b{font-size:14px;display:block}
+.cd .ab{font-size:12px;font-weight:800;margin-top:4px;color:#7a4a00}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.it{border:2px solid #e3e8f0;border-radius:14px;padding:10px;background:#fff;cursor:pointer;text-align:left;font:inherit;color:inherit;display:grid;gap:2px}
+.it[disabled]{opacity:.45;cursor:not-allowed}.it.own{border-color:#2f9e6a;background:#eafaf1}
+.it b{font-size:15px}.it span{font-size:13px;color:#4a5568}.it em{font-style:normal;font-weight:800;color:#8a5a00}
+.btn{border:0;border-radius:14px;background:#17407a;color:#fff;font:800 17px Nunito;min-height:48px;padding:0 20px;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.btn.y{background:#ffc93c;color:#3a2a00}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.tb{display:none;position:fixed;z-index:6;bottom:90px;right:12px;flex-direction:column;gap:8px}
+.tb button{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font:800 15px Nunito;color:#17407a;touch-action:none}
+body.touch .tb{display:flex}body.touch #hint{display:none}
+@media(max-width:600px){#score{font-size:17px}#me{font-size:13px}#me .hp{width:80px}}
+</style></head><body>
+<canvas id="c" aria-label="Spielfeld Affen-Strike"></canvas>
+<div class="hud" id="score"><span class="t k" id="sk">Kletterer 0</span><span id="clock">1:15</span><span class="t h" id="sh">0 Hüter</span></div>
+<div class="hud" id="phase">Kaufphase</div>
+<div class="hud" id="feed"></div>
+<div class="hud" id="me"></div>
+<div class="hud" id="hint"><kbd>WASD</kbd> laufen · Maus zielen · Klick werfen · <kbd>Q</kbd> Spezialzug · <kbd>E</kbd> Fahne hissen oder abnehmen · <kbd>B</kbd> Shop</div>
+<div class="tb"><button id="tQ">Spezial</button><button id="tE">Fahne</button></div>
+<div id="ov"></div>
+<script>
+(()=>{'use strict';
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+/* ===== Karten (aus dem Album) ===== */
+const TY={B:{n:'Boulder',c:'#ff7a1a',ab:'Dyno-Sprung',d:'Weiter Satz nach vorn'},L:{n:'Lead',c:'#1f8fd0',ab:'Seil-Schild',d:'3 s keine Treffer'},S:{n:'Speed',c:'#e63946',ab:'Sprint',d:'3 s doppelt so schnell'},A:{n:'Alpin',c:'#5b6fd6',ab:'Schneewolke',d:'Wolke, durch die keiner sieht'}};
+const DECK=[['Kapuziner Kalle','B',[5,6,5,4],'#8a5a3b'],['Gibbon Gustav','S',[6,6,6,8],'#4a3b30'],['Steinbock Stefan','A',[7,7,7,5],'#8b7355'],['Orang-Utan Olga','L',[9,8,7,5],'#c4561f'],['Mandrill Max','B',[8,5,7,5],'#5b5f3a'],['Schneehase Hanna','S',[4,4,5,7],'#c9d3de'],['Gecko Gizmo','B',[5,8,6,6],'#4caf50'],['Bartgeier Bert','A',[7,7,8,9],'#3a3330']];
+const STN=['Kraft','Technik','Mut','Tempo'];
+const SHOP=[{id:'helm',n:'Kletterhelm',d:'+30 Schutz für diese Runde',c:3},{id:'beutel',n:'Großer Chalkbeutel',d:'10 statt 6 Bälle pro Beutel',c:2},{id:'schuhe',n:'Turbo-Schuhe',d:'+15 % Tempo',c:3},{id:'wolke',n:'Chalk-Wolke',d:'Eine Extra-Wolke zum Werfen (Rechtsklick)',c:2}];
+/* ===== Karte der Halle ===== */
+const MAP=[
+'##############################',
+'#TT....#.......b......#....CC#',
+'#TT....#..bb..........#..AAAC#',
+'#T.....b..bb....###...b..AAA.#',
+'#......#........#.....#..AAA.#',
+'#..bb..#...b....#............#',
+'#..bb.......................b#',
+'#.........###.......bb.......#',
+'#....b....#.....b...bb....b..#',
+'#.........#..........#.......#',
+'#...###...#....bb....#..b....#',
+'#.......b......bb.......b....#',
+'#..b...........#.............#',
+'#..b....##.....#....###..BBB.#',
+'#......#..b....#....#....BBBC#',
+'#TT....#.......b....#....BBBC#',
+'#TT....#...........b#......CC#',
+'##############################'];
+const TS=40,MW=MAP[0].length,MH=MAP.length,WW=MW*TS,WH=MH*TS;
+const tile=(x,y)=>(x<0||y<0||x>=MW||y>=MH)?'#':MAP[y][x];
+const blocks=(x,y)=>{const t=tile(x,y);return t==='#'||t==='b'};
+const cells=ch=>{const o=[];MAP.forEach((r,y)=>[...r].forEach((c,x)=>{if(c===ch)o.push([x,y])}));return o};
+const SITES={A:cells('A'),B:cells('B')};const center=cs=>[cs.reduce((a,c)=>a+c[0],0)/cs.length*TS+TS/2,cs.reduce((a,c)=>a+c[1],0)/cs.length*TS+TS/2];
+const SC={A:center(SITES.A),B:center(SITES.B)};
+const inSite=(x,y)=>{const t=tile(Math.floor(x/TS),Math.floor(y/TS));return t==='A'||t==='B'?t:null};
+/* Wegfindung: Abstandsfelder */
+const flowCache={};
+function flow(tx,ty){const k=tx+','+ty;if(flowCache[k])return flowCache[k];const d=new Int16Array(MW*MH).fill(-1);const q=[[tx,ty]];d[tx+ty*MW]=0;
+  while(q.length){const [x,y]=q.shift();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const nx=x+dx,ny=y+dy;if(blocks(nx,ny)||d[nx+ny*MW]>=0)continue;if(dx&&dy&&(blocks(x+dx,y)||blocks(x,y+dy)))continue;d[nx+ny*MW]=d[x+y*MW]+1;q.push([nx,ny])}}
+  return flowCache[k]=d}
+function nextStep(e,tx,ty){const f=flow(tx,ty);const x=Math.floor(e.x/TS),y=Math.floor(e.y/TS);let best=null,bd=f[x+y*MW];if(bd<0)bd=999;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const v=f[x+dx+(y+dy)*MW];if(v>=0&&v<bd&&!(dx&&dy&&(blocks(x+dx,y)||blocks(x,y+dy)))){bd=v;best=[x+dx,y+dy]}}
+  return best?[best[0]*TS+TS/2,best[1]*TS+TS/2]:[tx*TS+TS/2,ty*TS+TS/2]}
+function los(ax,ay,bx,by){const d=Math.hypot(bx-ax,by-ay),n=Math.ceil(d/8);for(let i=1;i<n;i++){const x=ax+(bx-ax)*i/n,y=ay+(by-ay)*i/n;if(blocks(Math.floor(x/TS),Math.floor(y/TS)))return false;for(const c of clouds)if(Math.hypot(x-c.x,y-c.y)<c.r)return false}return true}
+/* ===== Spielzustand ===== */
+const NAMES={K:['Du','Kiki','Bruno'],H:['Yeti','Greta','Max']};
+let G={round:0,score:{K:0,H:0},playerTeam:'K',phase:'menu',t:0,bananas:4,owned:{},card:0,flag:null,plant:null,msg:'',over:false};
+let ents=[],balls=[],puffs=[],clouds=[];
+const keys={};let mouse={x:0,y:0,down:false},cam={x:0,y:0,s:1};
+function mkEnt(team,i,isP){const card=isP?DECK[G.card]:DECK[(G.round*3+i*5+(team==='H'?2:0))%DECK.length];const st=card[2];
+  const sp=cells(sideOf(team)==='att'?'T':'C');const [sx,sy]=sp[(i*2)%sp.length];
+  return{team,name:NAMES[team][i],isP,card,x:sx*TS+TS/2,y:sy*TS+TS/2,r:14,hp:70+st[2]*6,max:70+st[2]*6,armor:isP&&G.owned.helm?30:(Math.random()<.4?30:0),
+    speed:(110+st[3]*11)*(isP&&G.owned.schuhe?1.15:1),dmg:18+st[0]*2.4,cd:.62-st[1]*.03,spread:.2-st[1]*.016,mag:isP&&G.owned.beutel?10:6,ammo:isP&&G.owned.beutel?10:6,reload:0,shot:0,
+    ab:0,abT:0,shield:0,sprint:0,ang:team==='K'?0:Math.PI,alive:true,goal:null,wolke:isP&&G.owned.wolke?1:0,think:0,strafe:Math.random()<.5?1:-1}}
+const sideOf=team=>{const half=G.round>=3?1:0;return (team==='K')!==(half===1)?'att':'def'};
+const attTeam=()=>sideOf('K')==='att'?'K':'H';
+function newRound(){G.phase='buy';G.t=8;clouds=[];balls=[];puffs=[];G.plant=null;G.flag=null;G.owned={...G.keep||{}};G.keep={};
+  ents=[];['K','H'].forEach(team=>{for(let i=0;i<3;i++)ents.push(mkEnt(team,i,team===G.playerTeam&&i===0))});
+  const at=attTeam();const carrier=ents.find(e=>e.team===at&&(e.isP||!ents.some(x=>x.isP&&x.team===at)));G.flag={carrier,x:carrier.x,y:carrier.y};
+  G.site=Math.random()<.5?'A':'B';ents.forEach(e=>e.goal=null);buyPanel()}
+const player=()=>ents.find(e=>e.isP);
+/* ===== Overlays ===== */
+const ov=document.getElementById('ov');
+function close(){ov.innerHTML=''}
+function startPanel(){ov.innerHTML=`<div class="ov"><div><h1>Affen-Strike</h1><p>Kletterer gegen Hüter, 3 gegen 3, in der Kletterhalle. Statt Waffen fliegen Chalk-Bälle. Wer getroffen ist, ist <b>ausgechalkt</b> und setzt sich auf die Bank.</p>
+<p><b>Kletterer</b> bringen die Gipfelfahne zur Matte A oder B und hissen sie (<kbd>E</kbd> 3 s gedrückt halten). Hängt sie 25 Sekunden, gewinnen die Kletterer. <b>Hüter</b> verteidigen oder nehmen die Fahne wieder ab. Nach 3 Runden wechseln die Seiten. Wer zuerst 4 Runden hat, gewinnt.</p>
+<p>Deine Gipfelkarten sind deine Kämpfer: Kraft macht Treffer stärker, Technik wirft schneller und genauer, Mut gibt mehr Ausdauer, Tempo macht dich schneller. Jeder Kartentyp hat einen Spezialzug.</p>
+<p><kbd>WASD</kbd> laufen · Maus zielen · Klick werfen · <kbd>Q</kbd> Spezialzug · <kbd>E</kbd> Fahne · <kbd>R</kbd> Chalk nachfüllen. Am Handy: links ziehen zum Laufen, rechts tippen zum Werfen.</p>
+<p style="font-size:13px;color:#4a5568">Prototyp mit Computer-Gegnern. In der App könnten die Teams aus echten Freunden der Gruppe bestehen.</p>
+<button class="btn y" id="go">Spiel starten</button></div></div>`;document.getElementById('go').onclick=()=>{G.round=0;G.score={K:0,H:0};G.bananas=4;newRound()}}
+function buyPanel(){const P=player();const side=sideOf(G.playerTeam)==='att'?'Kletterer (Angriff)':'Hüter (Verteidigung)';
+  ov.innerHTML=`<div class="ov"><div><div class="row"><h1>Runde ${G.round+1} · Kaufphase</h1><b style="font-size:20px">${G.bananas} Bananen</b></div><p>Du spielst diese Runde als <b>${side}</b>. Wähle deine Karte und kauf Ausrüstung.</p>
+  <h2>Deine Karte</h2><div class="cards">${DECK.map((c,i)=>`<button class="cd" style="--c:${TY[c[1]].c}" data-card="${i}" aria-pressed="${G.card===i}"><b>${c[0]}</b><span class="ty">${TY[c[1]].n}</span><div class="st">${c[2].map((v,k)=>`<span>${STN[k]}<b>${v}</b></span>`).join('')}</div><div class="ab">${TY[c[1]].ab}: ${TY[c[1]].d}</div></button>`).join('')}</div>
+  <h2>Shop</h2><div class="shop">${SHOP.map(s=>`<button class="it ${G.owned[s.id]?'own':''}" data-buy="${s.id}" ${G.owned[s.id]||G.bananas<s.c?'disabled':''}><b>${s.n}</b><span>${s.d}</span><em>${G.owned[s.id]?'gekauft':s.c+' Bananen'}</em></button>`).join('')}</div>
+  <div class="row" style="margin-top:16px"><span>Startet automatisch in <b id="bt">${Math.ceil(G.t)}</b> s</span><button class="btn y" id="ready">Bereit!</button></div></div></div>`;
+  ov.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{G.card=+b.dataset.card;rebuildPlayer();buyPanel()});
+  ov.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const s=SHOP.find(x=>x.id===b.dataset.buy);if(G.bananas>=s.c){G.bananas-=s.c;G.owned[s.id]=1;rebuildPlayer();buyPanel()}});
+  document.getElementById('ready').onclick=()=>{G.t=0}}
+function rebuildPlayer(){const i=ents.findIndex(e=>e.isP);if(i<0)return;const old=ents[i];const n=mkEnt(old.team,0,true);n.x=old.x;n.y=old.y;ents[i]=n;if(G.flag&&G.flag.carrier===old)G.flag.carrier=n}
+function endPanel(txt,win){ov.innerHTML=`<div class="ov"><div style="text-align:center"><h1>${txt}</h1><p style="font-size:20px"><b>Kletterer ${G.score.K} : ${G.score.H} Hüter</b></p>${G.over?`<p>${win?'Stark gespielt! In der App gäbe es dafür einen Stempel.':'Nächstes Mal! Übung macht den Gipfel.'}</p><button class="btn y" id="again">Nochmal</button>`:'<p>Nächste Runde startet gleich …</p>'}</div></div>`;
+  const a=document.getElementById('again');if(a)a.onclick=()=>{G.over=false;startPanel()}}
+/* ===== Eingabe ===== */
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;if(k==='q')ability(player());if(k==='r'){const P=player();if(P&&P.ammo<P.mag)P.reload=1.2}if(k==='b'&&G.phase==='buy')buyPanel()});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
+const toWorld=(cx,cy)=>({x:(cx-cam.x)/cam.s,y:(cy-cam.y)/cam.s});
+cv.addEventListener('mousemove',e=>{const w=toWorld(e.clientX*dpr,e.clientY*dpr);mouse.x=w.x;mouse.y=w.y});
+cv.addEventListener('mousedown',e=>{if(e.button===2){throwCloud(player());return}mouse.down=true});addEventListener('mouseup',()=>mouse.down=false);cv.addEventListener('contextmenu',e=>e.preventDefault());
+let joy=null;const tm={};
+cv.addEventListener('touchstart',e=>{document.body.classList.add('touch');for(const t of e.changedTouches){if(t.clientX<innerWidth/2&&!joy)joy={id:t.identifier,x:t.clientX,y:t.clientY,dx:0,dy:0};else{const w=toWorld(t.clientX*dpr,t.clientY*dpr);mouse.x=w.x;mouse.y=w.y;mouse.down=true;tm[t.identifier]=1}}e.preventDefault()},{passive:false});
+cv.addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(joy&&t.identifier===joy.id){joy.dx=t.clientX-joy.x;joy.dy=t.clientY-joy.y}else if(tm[t.identifier]){const w=toWorld(t.clientX*dpr,t.clientY*dpr);mouse.x=w.x;mouse.y=w.y}}e.preventDefault()},{passive:false});
+cv.addEventListener('touchend',e=>{for(const t of e.changedTouches){if(joy&&t.identifier===joy.id)joy=null;if(tm[t.identifier]){delete tm[t.identifier];mouse.down=false}}});
+const holdE=v=>e=>{e.preventDefault();keys.e=v};document.getElementById('tE').addEventListener('pointerdown',holdE(1));document.getElementById('tE').addEventListener('pointerup',holdE(0));document.getElementById('tQ').onclick=()=>ability(player());
+/* ===== Mechanik ===== */
+function moveEnt(e,dx,dy,dt){const sp=e.speed*(e.sprint>0?2:1)*(G.flag&&G.flag.carrier===e?.9:1);const l=Math.hypot(dx,dy);if(!l)return;dx=dx/l*sp*dt;dy=dy/l*sp*dt;
+  const ok=(x,y)=>{for(const [ox,oy] of [[-1,-1],[1,-1],[-1,1],[1,1]])if(blocks(Math.floor((x+ox*e.r*.9)/TS),Math.floor((y+oy*e.r*.9)/TS)))return false;return true};
+  if(ok(e.x+dx,e.y))e.x+=dx;if(ok(e.x,e.y+dy))e.y+=dy}
+function shoot(e,tx,ty){if(e.shot>0||e.reload>0||!e.alive)return;if(e.ammo<=0){e.reload=1.2;return}const a=Math.atan2(ty-e.y,tx-e.x)+(Math.random()-.5)*e.spread*(e.isP?.6:1.4);
+  balls.push({x:e.x+Math.cos(a)*18,y:e.y+Math.sin(a)*18,vx:Math.cos(a)*560,vy:Math.sin(a)*560,from:e,life:.9});e.ammo--;e.shot=e.cd;if(e.ammo<=0)e.reload=1.2}
+function ability(e){if(!e||!e.alive||e.ab>0||G.phase!=='live')return;const t=e.card[1];e.ab=9;
+  if(t==='B'){const a=e.ang;for(let i=0;i<10;i++)moveEnt(e,Math.cos(a),Math.sin(a),.02*1.6);feed(`${e.name}: Dyno-Sprung!`)}
+  if(t==='L'){e.shield=3;feed(`${e.name}: Seil-Schild!`)}if(t==='S'){e.sprint=3;feed(`${e.name}: Sprint!`)}
+  if(t==='A'){clouds.push({x:e.x+Math.cos(e.ang)*90,y:e.y+Math.sin(e.ang)*90,r:70,t:7});feed(`${e.name}: Schneewolke!`)}}
+function throwCloud(e){if(!e||!e.wolke||G.phase!=='live')return;e.wolke--;clouds.push({x:mouse.x,y:mouse.y,r:75,t:8});feed('Chalk-Wolke!')}
+const feedEl=document.getElementById('feed');function feed(t){const d=document.createElement('div');d.textContent=t;feedEl.prepend(d);while(feedEl.children.length>5)feedEl.lastChild.remove();setTimeout(()=>d.remove(),4000)}
+function hit(e,b){if(e.shield>0){puff(b.x,b.y,'#9cd3ff');return}let d=b.from.dmg;if(e.armor>0){const a=Math.min(e.armor,d*.5);e.armor-=a;d-=a}e.hp-=d;puff(b.x,b.y,'#ffffff');
+  if(e.hp<=0&&e.alive){e.alive=false;feed(`${b.from.name} hat ${e.name} ausgechalkt`);if(b.from.isP)G.bananas+=1;if(G.flag&&G.flag.carrier===e){G.flag.carrier=null;G.flag.x=e.x;G.flag.y=e.y;feed('Die Fahne liegt am Boden!')}}}
+function puff(x,y,c){for(let i=0;i<10;i++)puffs.push({x,y,vx:(Math.random()-.5)*120,vy:(Math.random()-.5)*120,t:.5,c})}
+/* ===== Bots ===== */
+function bot(e,dt){const foes=ents.filter(o=>o.alive&&o.team!==e.team);let tgt=null,td=1e9;for(const o of foes){const d=Math.hypot(o.x-e.x,o.y-e.y);if(d<520&&d<td&&los(e.x,e.y,o.x,o.y)){td=d;tgt=o}}
+  const att=sideOf(e.team)==='att';let gx,gy;
+  if(att){if(G.flag&&!G.flag.carrier&&!G.plant){gx=G.flag.x;gy=G.flag.y}else if(G.plant){gx=G.plant.x;gy=G.plant.y}else{[gx,gy]=SC[G.site]}}
+  else{if(G.plant){gx=G.plant.x;gy=G.plant.y}else{const s=ents.indexOf(e)%2?'A':'B';[gx,gy]=SC[s];gx+=Math.sin(G.t*.5+e.x)*40}}
+  if(tgt){e.ang=Math.atan2(tgt.y-e.y,tgt.x-e.x);e.think-=dt;if(e.think<=0){e.think=.4+Math.random()*.4;if(Math.random()<.25)e.strafe*=-1;if(e.card[1]!=='A'&&Math.random()<.08)ability(e)}
+    shoot(e,tgt.x,tgt.y);const px=-Math.sin(e.ang)*e.strafe,py=Math.cos(e.ang)*e.strafe;const toward=td>240?1:td<120?-.6:0;moveEnt(e,px+Math.cos(e.ang)*toward,py+Math.sin(e.ang)*toward,dt*.75);
+    if(G.flag&&G.flag.carrier===e)return}
+  if(!tgt||(G.flag&&G.flag.carrier===e)){const d=Math.hypot(gx-e.x,gy-e.y);if(d>18){const [nx,ny]=nextStep(e,Math.floor(gx/TS),Math.floor(gy/TS));e.ang=Math.atan2(ny-e.y,nx-e.x);moveEnt(e,nx-e.x,ny-e.y,dt)}
+    else{if(att&&G.flag&&G.flag.carrier===e&&inSite(e.x,e.y))progress(e,dt,'plant');if(!att&&G.plant)progress(e,dt,'defuse')}}
+  else if(G.plant&&!att&&Math.hypot(G.plant.x-e.x,G.plant.y-e.y)<30)progress(e,dt,'defuse')}
+function progress(e,dt,kind){e.prog=(e.prog||0)+dt;const need=kind==='plant'?3:4;if(e.prog>=need){e.prog=0;
+  if(kind==='plant'){G.plant={x:e.x,y:e.y,site:inSite(e.x,e.y),t:25};G.flag.carrier=null;feed(`${e.name} hat die Gipfelfahne auf Matte ${G.plant.site} gehisst!`)}else{feed(`${e.name} hat die Fahne abgenommen!`);roundEnd(e.team,'Fahne abgenommen')}}}
+/* ===== Runde ===== */
+function roundEnd(winner,why){if(G.phase!=='live')return;G.phase='end';G.score[winner]++;const won=winner===G.playerTeam;G.bananas+=won?3:2;
+  const keep={};if(won&&player()&&player().alive)Object.assign(keep,{});G.keep=keep;
+  const txt=`${winner==='K'?'Kletterer':'Hüter'} gewinnen die Runde! (${why})`;
+  if(G.score[winner]>=4){G.over=true;endPanel(won?'Ihr habt gewonnen!':'Die anderen waren schneller.',won);return}
+  endPanel(txt,won);setTimeout(()=>{G.round++;if(G.round===3)feed('Seitenwechsel!');newRound()},2600)}
+function update(dt){
+  if(G.phase==='buy'){G.t-=dt;const bt=document.getElementById('bt');if(bt)bt.textContent=Math.max(0,Math.ceil(G.t));if(G.t<=0){close();G.phase='live';G.t=75;feed('Los!')}return}
+  if(G.phase!=='live')return;G.t-=dt;const P=player();
+  if(P&&P.alive){let dx=(keys.d?1:0)-(keys.a?1:0),dy=(keys.s?1:0)-(keys.w?1:0);if(joy){dx=joy.dx/40;dy=joy.dy/40;if(Math.hypot(dx,dy)<.2)dx=dy=0}
+    moveEnt(P,dx,dy,dt);P.ang=Math.atan2(mouse.y-P.y,mouse.x-P.x);if(mouse.down)shoot(P,mouse.x,mouse.y);
+    const att=sideOf(P.team)==='att';if(keys.e){if(att&&G.flag&&G.flag.carrier===P&&inSite(P.x,P.y))progress(P,dt,'plant');else if(!att&&G.plant&&Math.hypot(G.plant.x-P.x,G.plant.y-P.y)<36)progress(P,dt,'defuse');else P.prog=0}else P.prog=0}
+  ents.forEach(e=>{if(!e.alive)return;e.shot=Math.max(0,e.shot-dt);e.ab=Math.max(0,e.ab-dt);e.shield=Math.max(0,e.shield-dt);e.sprint=Math.max(0,e.sprint-dt);if(e.reload>0){e.reload-=dt;if(e.reload<=0)e.ammo=e.mag}if(!e.isP)bot(e,dt)});
+  if(G.flag&&!G.flag.carrier&&!G.plant){const at=attTeam();for(const e of ents)if(e.alive&&e.team===at&&Math.hypot(e.x-G.flag.x,e.y-G.flag.y)<20){G.flag.carrier=e;feed(`${e.name} hat die Fahne!`);break}}
+  if(G.flag&&G.flag.carrier){G.flag.x=G.flag.carrier.x;G.flag.y=G.flag.carrier.y}
+  for(const b of balls){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(blocks(Math.floor(b.x/TS),Math.floor(b.y/TS))){b.life=0;puff(b.x,b.y,'#ffffff');continue}
+    for(const e of ents)if(e.alive&&e.team!==b.from.team&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+4){hit(e,b);b.life=0;break}}
+  balls=balls.filter(b=>b.life>0);puffs.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt});puffs=puffs.filter(p=>p.t>0);clouds.forEach(c=>c.t-=dt);clouds=clouds.filter(c=>c.t>0);
+  const at=attTeam(),df=at==='K'?'H':'K';const aliveA=ents.some(e=>e.alive&&e.team===at),aliveD=ents.some(e=>e.alive&&e.team===df);
+  if(G.plant){G.plant.t-=dt;if(G.plant.t<=0)return roundEnd(at,'Fahne hing 25 Sekunden');if(!aliveD)return roundEnd(at,'alle Hüter ausgechalkt')}
+  else{if(!aliveA)return roundEnd(df,'alle Kletterer ausgechalkt');if(!aliveD)return roundEnd(at,'alle Hüter ausgechalkt');if(G.t<=0)return roundEnd(df,'Zeit abgelaufen')}}
+/* ===== Zeichnen ===== */
+let dpr=1;
+function draw(){dpr=Math.min(devicePixelRatio||1,2);const w=cv.clientWidth*dpr,h=cv.clientHeight*dpr;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  cam.s=Math.min(w/WW,h/WH)*.98;cam.x=(w-WW*cam.s)/2;cam.y=(h-WH*cam.s)/2;
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#0e1828';g.fillRect(0,0,w,h);g.setTransform(cam.s,0,0,cam.s,cam.x,cam.y);
+  g.fillStyle='#d9dee6';g.fillRect(0,0,WW,WH);
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=MAP[y][x],X=x*TS,Y=y*TS;
+    if((x+y)%2===0&&t!=='#'){g.fillStyle='#d1d7e0';g.fillRect(X,Y,TS,TS)}
+    if(t==='T'){g.fillStyle='rgba(255,122,26,.18)';g.fillRect(X,Y,TS,TS)}if(t==='C'){g.fillStyle='rgba(31,143,208,.18)';g.fillRect(X,Y,TS,TS)}
+    if(t==='A'||t==='B'){g.fillStyle='#5a6b8c';g.fillRect(X+1,Y+1,TS-2,TS-2)}
+    if(t==='#'){g.fillStyle='#e2b878';g.fillRect(X,Y,TS,TS);g.strokeStyle='#c4935a';g.lineWidth=1;g.strokeRect(X+.5,Y+.5,TS-1,TS-1);const hc=['#ff7a1a','#1f8fd0','#e63946','#ffc93c','#2f9e6a','#8a5cd6'];g.fillStyle=hc[(x*7+y*3)%6];g.beginPath();g.arc(X+10+(x*13%20),Y+10+(y*7%20),5,0,7);g.fill()}
+    if(t==='b'){g.fillStyle='#7d8597';g.beginPath();g.roundRect?g.roundRect(X+3,Y+3,TS-6,TS-6,9):g.rect(X+3,Y+3,TS-6,TS-6);g.fill();g.fillStyle='#ffc93c';g.beginPath();g.arc(X+14,Y+14,4,0,7);g.fill();g.fillStyle='#ff7a1a';g.beginPath();g.arc(X+26,Y+24,4,0,7);g.fill()}}
+  g.font='800 64px "Baloo 2",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(255,255,255,.55)';g.fillText('A',SC.A[0],SC.A[1]);g.fillText('B',SC.B[0],SC.B[1]);
+  if(G.plant){g.save();g.translate(G.plant.x,G.plant.y);g.strokeStyle='#3a2a1a';g.lineWidth=4;g.beginPath();g.moveTo(0,10);g.lineTo(0,-30);g.stroke();g.fillStyle='#e63946';g.beginPath();g.moveTo(0,-30);g.lineTo(26,-22);g.lineTo(0,-14);g.fill();
+    g.fillStyle='#fff';g.font='800 16px Nunito';g.fillText(Math.ceil(G.plant.t)+' s',0,26);g.restore()}
+  else if(G.flag&&!G.flag.carrier){g.fillStyle='#e63946';g.beginPath();g.moveTo(G.flag.x,G.flag.y-14);g.lineTo(G.flag.x+18,G.flag.y-8);g.lineTo(G.flag.x,G.flag.y-2);g.fill();g.fillStyle='#3a2a1a';g.fillRect(G.flag.x-2,G.flag.y-16,3,22)}
+  for(const b of balls){g.fillStyle='#fff';g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;g.beginPath();g.arc(b.x,b.y,5,0,7);g.fill();g.stroke()}
+  for(const e of ents)drawMonkey(e);
+  for(const p of puffs){g.globalAlpha=Math.max(0,p.t*2);g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,4+(.5-p.t)*12,0,7);g.fill()}g.globalAlpha=1;
+  for(const c of clouds){g.globalAlpha=Math.min(.92,c.t);g.fillStyle='#f4f7fb';for(let i=0;i<7;i++){const a=i/7*6.28;g.beginPath();g.arc(c.x+Math.cos(a)*c.r*.45,c.y+Math.sin(a)*c.r*.45,c.r*.55,0,7);g.fill()}}g.globalAlpha=1;
+  const P=player();if(P&&P.alive&&G.phase==='live'){g.strokeStyle='rgba(27,36,52,.5)';g.lineWidth=2;g.beginPath();g.arc(mouse.x,mouse.y,10,0,7);g.stroke()}
+  if(P&&P.prog>0){g.fillStyle='#fff';g.fillRect(P.x-30,P.y-44,60,8);g.fillStyle='#2f9e6a';g.fillRect(P.x-30,P.y-44,60*Math.min(1,P.prog/(G.plant?4:3)),8)}}
+function drawMonkey(e){g.save();g.translate(e.x,e.y);const tc=e.team==='K'?'#ff7a1a':'#1f8fd0';
+  if(!e.alive){g.globalAlpha=.35}
+  if(e.shield>0){g.strokeStyle='#9cd3ff';g.lineWidth=4;g.beginPath();g.arc(0,0,e.r+7,0,7);g.stroke()}
+  g.rotate(e.ang);g.fillStyle=tc;g.beginPath();g.arc(0,0,e.r+3,0,7);g.fill();
+  g.fillStyle=e.card[3];g.beginPath();g.arc(-4,-e.r+1,5,0,7);g.arc(-4,e.r-1,5,0,7);g.fill();g.beginPath();g.arc(0,0,e.r-1,0,7);g.fill();
+  g.fillStyle='#f2d2b0';g.beginPath();g.ellipse(5,0,7,8,0,0,7);g.fill();g.fillStyle='#1b1b1b';g.beginPath();g.arc(7,-3.5,1.8,0,7);g.arc(7,3.5,1.8,0,7);g.fill();
+  g.fillStyle='#fff';g.beginPath();g.arc(e.r+2,6,4,0,7);g.fill();g.restore();
+  if(G.flag&&G.flag.carrier===e){g.fillStyle='#e63946';g.beginPath();g.moveTo(e.x+8,e.y-30);g.lineTo(e.x+24,e.y-25);g.lineTo(e.x+8,e.y-20);g.fill();g.fillStyle='#3a2a1a';g.fillRect(e.x+6,e.y-31,2.5,18)}
+  if(e.alive){g.fillStyle='rgba(0,0,0,.3)';g.fillRect(e.x-18,e.y+e.r+6,36,5);g.fillStyle=e.hp/e.max>.4?'#2f9e6a':'#e63946';g.fillRect(e.x-18,e.y+e.r+6,36*Math.max(0,e.hp/e.max),5);
+    g.fillStyle='#1b2434';g.font='800 12px Nunito';g.textAlign='center';g.fillText(e.name,e.x,e.y-e.r-10)}else{g.fillStyle='#1b2434';g.font='800 11px Nunito';g.textAlign='center';g.fillText('ausgechalkt',e.x,e.y-e.r-8)}}
+function hud(){const sk=document.getElementById('sk'),sh=document.getElementById('sh');sk.textContent=`Kletterer ${G.score.K}`;sh.textContent=`${G.score.H} Hüter`;
+  const t=Math.max(0,G.plant?G.plant.t:G.t);document.getElementById('clock').textContent=G.phase==='live'?`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`:'–';
+  const P=player();const att=sideOf(G.playerTeam)==='att';
+  document.getElementById('phase').textContent=G.phase==='buy'?'Kaufphase':G.phase==='live'?(G.plant?`Fahne hängt auf ${G.plant.site}!${att?' Verteidigt sie!':' Nehmt sie ab (E)!'}`:att?(G.flag&&G.flag.carrier===P?'Bring die Fahne zu Matte A oder B und halte E':'Kletterer: Bringt die Fahne zu A oder B'):'Hüter: Verteidigt A und B'):'Runde vorbei';
+  document.getElementById('me').innerHTML=P?`<span>${P.card[0]}</span><span class="hp"><i style="width:${Math.max(0,P.hp/P.max*100)}%"></i></span><span>${P.armor>0?'Helm · ':''}Chalk ${P.reload>0?'…':P.ammo+'/'+P.mag}</span><span>${P.ab>0?'Spezial '+Math.ceil(P.ab)+' s':'Spezial bereit (Q)'}</span><span style="color:#8a5a00">${G.bananas} Bananen</span>`:''}
+let last=performance.now();function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw();hud();requestAnimationFrame(loop)}
+startPanel();requestAnimationFrame(loop);
+window.__as={G,ents:()=>ents};
+})();
+</script></body></html>

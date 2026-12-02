@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Gipfelwelt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE  verspielt, für Kinder, ein Spiel
+   IDEA   der Gipfelpfad als Block-Welt: Lager am Berg, Tiere aus den Karten, Bauen und Craften
+   PICTURE die 3D-Welt füllt den Bildschirm, alles andere schwebt darüber
+   COLOUR Alpenhimmel, Wiesengrün, Fels, Schnee; Griffarben als Akzente; HUD in Alpenblau und Gelb
+   TYPE   Baloo 2 + Nunito
+   LAYOUT Vollbild; oben Etappe und Kompass, unten Hotbar; am Handy Steuerkreuz links, Aktionen rechts */
+:root{color-scheme:light;--ink:#1b2434;--brand:#17407a;--gold:#ffc93c}
+html,body{height:100%;margin:0;overflow:hidden;background:#8cc8ff;font:16px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
+*{box-sizing:border-box;min-width:0}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:crosshair}
+.hud{position:fixed;z-index:5;pointer-events:none}
+.card{background:rgba(255,255,255,.94);border-radius:16px;box-shadow:0 3px 0 rgba(0,0,0,.18);padding:10px 14px;pointer-events:auto}
+#tl{top:12px;left:12px;max-width:min(330px,calc(100% - 140px))}
+#tl b{font:800 20px/1.05 "Baloo 2",sans-serif;display:block}
+#tl .s{font-size:13px;font-weight:700;color:#4a5568}
+#tr{top:12px;right:12px;display:flex;gap:8px;align-items:flex-start}
+#comp{width:78px;text-align:center;font-size:12px;font-weight:800}
+#comp svg{display:block;margin:0 auto}
+.btn{pointer-events:auto;border:0;border-radius:14px;background:var(--brand);color:#fff;font:800 15px "Nunito",sans-serif;min-height:44px;padding:0 14px;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.btn.y{background:var(--gold);color:#3a2a00}.btn.w{background:#fff;color:var(--brand)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+#bar{bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:flex-end;max-width:calc(100% - 24px)}
+#hot{display:flex;gap:4px;background:rgba(20,30,50,.7);padding:5px;border-radius:14px;pointer-events:auto;overflow-x:auto;max-width:100%}
+.slot{width:52px;height:52px;border-radius:10px;border:3px solid transparent;background:rgba(255,255,255,.15);position:relative;cursor:pointer;flex:none;padding:0}
+.slot canvas{width:100%;height:100%;image-rendering:pixelated;border-radius:6px}
+.slot[aria-pressed=true]{border-color:var(--gold)}
+.slot i{position:absolute;right:2px;bottom:0;font:800 13px "Nunito";color:#fff;text-shadow:0 1px 2px #000;font-style:normal}
+.slot .k{position:absolute;left:3px;top:0;font:800 10px "Nunito";color:#fff;opacity:.8}
+#mode{flex:none}
+#msg{top:86px;left:50%;transform:translateX(-50%);text-align:center}
+#msg .card{font-weight:800;margin-bottom:6px;animation:in .25s}
+@keyframes in{from{transform:translateY(-8px);opacity:0}}
+#near{bottom:86px;left:50%;transform:translateX(-50%)}
+.panel{position:fixed;z-index:20;inset:0;background:rgba(10,20,40,.45);display:grid;place-items:center;padding:16px}
+.panel>div{background:#fff;border-radius:22px;max-width:560px;width:100%;max-height:calc(100% - 24px);overflow:auto;padding:20px;position:relative}
+.panel h2{font:800 30px/1.05 "Baloo 2",sans-serif;margin:0 0 8px}
+.panel h3{font:800 19px "Baloo 2",sans-serif;margin:14px 0 6px}
+.x{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:#eef3fb;font:800 20px Nunito;cursor:pointer}
+.rec{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #e8edf4}
+.rec canvas{width:48px;height:48px;image-rendering:pixelated;border-radius:8px}
+.rec .need{font-size:14px;color:#4a5568}.rec .need b.no{color:#d63a4a}
+.npc{display:flex;gap:12px;align-items:flex-start}
+.npc .face{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 26px "Baloo 2";color:#fff}
+.quest{background:#fff4cf;border-radius:14px;padding:10px 12px;margin-top:10px;font-weight:700}
+.done{background:#dff5e9;color:#14583a}
+kbd{background:#eef3fb;border-radius:6px;padding:1px 6px;font:800 13px Nunito;border:1px solid #d5deea}
+.ctl{position:fixed;z-index:6;bottom:86px;display:none;gap:6px}
+#pad{left:12px;display:none;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}
+#act{right:12px;flex-direction:column}
+.ctl button{width:52px;height:52px;border-radius:14px;border:0;background:rgba(255,255,255,.85);font:800 18px Nunito;color:var(--brand);touch-action:none;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+#act button{width:auto;min-width:96px;padding:0 10px;font-size:14px}
+body.touch #pad{display:grid}body.touch #act{display:flex}
+#cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:4;pointer-events:none;display:none}
+body.touch #cross{display:block}
+@media(max-width:600px){#tl b{font-size:17px}.slot{width:44px;height:44px}#comp{width:64px}}
+</style></head><body>
+<canvas id="gl" aria-label="3D-Welt des Gipfelpfads"></canvas>
+<svg id="cross" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v7M11 13v7M2 11h7M13 11h7" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M11 2v7M11 13v7M2 11h7M13 11h7" stroke="#17407a" stroke-width="1.4" stroke-linecap="round"/></svg>
+<div class="hud" id="tl"><div class="card"><b id="where">Gipfelwelt</b><div class="s" id="stage">Basislager · Grundlagen</div><div class="s" id="goal"></div></div></div>
+<div class="hud" id="tr"><div class="card" id="comp"><svg width="46" height="46" viewBox="-23 -23 46 46" aria-hidden="true"><circle r="21" fill="#eef3fb" stroke="#17407a" stroke-width="2"/><g id="arrow"><path d="M0 -16 L7 6 L0 2 L-7 6Z" fill="#e63946"/></g></svg><span id="dist">–</span></div>
+<button class="btn y" id="bCraft" title="Rezeptbuch (C)">Rezepte</button><button class="btn w" id="bHelp" title="Hilfe (H)">?</button></div>
+<div class="hud" id="msg" aria-live="polite"></div>
+<div class="hud" id="near"></div>
+<div class="hud" id="bar"><button class="btn" id="mode" title="Modus wechseln (B)">Abbauen</button><div id="hot" role="toolbar" aria-label="Bauklötze"></div></div>
+<div class="ctl" id="pad"><span></span><button data-k="w" aria-label="Vor">▲</button><span></span><button data-k="a" aria-label="Links">◀</button><button data-k=" " aria-label="Springen">⤒</button><button data-k="d" aria-label="Rechts">▶</button><span></span><button data-k="s" aria-label="Zurück">▼</button><span></span></div>
+<div class="ctl" id="act"><button id="tMine">Abbauen</button><button id="tBuild">Bauen</button><button id="tTalk">Reden</button></div>
+<div id="panel"></div>
+<script>
+(()=>{'use strict';
+/* ===== Welt-Daten ===== */
+const W=96,D=96,H=44;
+const A=0,GRASS=1,DIRT=2,STONE=3,SNOW=4,LOG=5,LEAF=6,SAND=7,WATER=8,PLANK=9,HOLDS=10,CRYS=11,LAMP=12,GRAVEL=13,FLOWER=14,R1=15;
+// Kacheln im Atlas: [oben, seite, unten]
+const TILES={[GRASS]:[0,1,2],[DIRT]:[2,2,2],[STONE]:[3,3,3],[SNOW]:[4,22,2],[LOG]:[6,5,6],[LEAF]:[7,7,7],[SAND]:[8,8,8],[WATER]:[9,9,9],[PLANK]:[10,10,10],[HOLDS]:[10,11,10],[CRYS]:[12,12,12],[LAMP]:[13,13,13],[GRAVEL]:[14,14,14],[FLOWER]:[15,15,15]};
+for(let i=0;i<6;i++)TILES[R1+i]=[16+i,16+i,16+i];
+const PH=[
+ {n:'Basislager',p:'Grundlagen',from:'2026-11-02',c:'#2f9e6a',pos:[22,72]},
+ {n:'Lager 1',p:'Aufbau',from:'2027-01-04',c:'#1f8fd0',pos:[34,60]},
+ {n:'Lager 2',p:'Combined',from:'2027-02-22',c:'#7b5cd6',pos:[46,49]},
+ {n:'Lager 3',p:'Kraft & Kraftausdauer',from:'2027-04-05',c:'#e8731c',pos:[57,38]},
+ {n:'Lager 4',p:'Kids Masters',from:'2027-06-28',c:'#d63a4a',pos:[66,28]},
+ {n:'Gipfel',p:'Herbst',from:'2027-09-06',c:'#d4a017',pos:[73,20]}];
+const pad2=n=>String(n).padStart(2,'0');const now=new Date();const TODAY=`${now.getFullYear()}-${pad2(now.getMonth()+1)}-${pad2(now.getDate())}`;
+const fmtD=s=>{const [y,m,d]=s.split('-');return `${+d}.${+m}.${y.slice(2)}`};
+let cur=0;PH.forEach((p,i)=>{if(TODAY>=p.from)cur=i});
+const open=i=>TODAY>=PH[i].from;
+
+/* ===== Zufall & Rauschen ===== */
+let seed=42;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const hash=(x,z)=>{let h=x*374761393+z*668265263;h=(h^(h>>13))*1274126177;return ((h^(h>>16))>>>0)/4294967295};
+const lerp=(a,b,t)=>a+(b-a)*t;const sm=t=>t*t*(3-2*t);
+function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=sm(x-xi),zf=sm(z-zi);return lerp(lerp(hash(xi,zi),hash(xi+1,zi),xf),lerp(hash(xi,zi+1),hash(xi+1,zi+1),xf),zf)}
+
+/* ===== Welt erzeugen ===== */
+const world=new Uint8Array(W*D*H),prot=new Uint8Array(W*D*H);
+const I=(x,y,z)=>x+z*W+y*W*D;
+const get=(x,y,z)=>(x<0||z<0||x>=W||z>=D||y<0)?STONE:(y>=H?A:world[I(x,y,z)]);
+const set=(x,y,z,b,p)=>{if(x<0||z<0||x>=W||z>=D||y<0||y>=H)return;world[I(x,y,z)]=b;if(p)prot[I(x,y,z)]=1};
+const solid=b=>b!==A&&b!==WATER&&b!==FLOWER;
+const heightAt=(x,z)=>{const dx=x-74,dz=z-18;const m=30*Math.exp(-(dx*dx+dz*dz)/(2*24*24));const ridge=6*Math.exp(-(Math.pow((x+z-92)/9,2)))*Math.max(0,1-Math.abs(x-z+52)/60);
+  const n=vnoise(x/11,z/11)*5+vnoise(x/4,z/4)*1.6;const lk=Math.max(0,1-Math.hypot(x-16,z-38)/13)*7;return Math.max(2,Math.round(5+m+ridge+n-lk))};
+const HM=new Int16Array(W*D);
+function gen(){
+  for(let x=0;x<W;x++)for(let z=0;z<D;z++){const h=heightAt(x,z);HM[x+z*W]=h;
+    for(let y=0;y<h;y++){let b=STONE;if(y===h-1)b=h>27?SNOW:h>21?STONE:h<=6?SAND:GRASS;else if(y>=h-3&&h<=21)b=DIRT;
+      if(b===STONE&&y===h-1&&h>16&&hash(x*3,z*7)<.03)b=CRYS;set(x,y,z,b)}
+    for(let y=h;y<6;y++)set(x,y,z,WATER)}
+  // Weg
+  const pts=[[12,84],...PH.map(p=>p.pos)];
+  for(let i=0;i<pts.length-1;i++){const [x1,z1]=pts[i],[x2,z2]=pts[i+1];const n=Math.hypot(x2-x1,z2-z1)*2;
+    for(let s=0;s<=n;s++){const x=Math.round(lerp(x1,x2,s/n)+Math.sin(s/5)*1.2),z=Math.round(lerp(z1,z2,s/n));for(const [ox,oz] of [[0,0],[1,0],[0,1]]){const xx=x+ox,zz=z+oz;const h=HM[xx+zz*W];if(h>6)set(xx,h-1,zz,GRAVEL)}}}
+  // Bäume & Edelweiß
+  seed=7;for(let i=0;i<260;i++){const x=2+Math.floor(rnd()*(W-4)),z=2+Math.floor(rnd()*(D-4));const h=HM[x+z*W];if(get(x,h-1,z)!==GRASS||h>19||h<7)continue;
+    if(PH.some(p=>Math.hypot(p.pos[0]-x,p.pos[1]-z)<7))continue;const th=4+Math.floor(rnd()*2);
+    for(let y=h;y<h+th;y++)set(x,y,z,LOG);for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=th-2;dy<=th+1;dy++){const r=Math.abs(dx)+Math.abs(dz)+Math.max(0,dy-th+1)*1.5;if(r<3.2&&get(x+dx,h+dy,z+dz)===A)set(x+dx,h+dy,z+dz,LEAF)}}
+  for(let i=0;i<220;i++){const x=Math.floor(rnd()*W),z=Math.floor(rnd()*D);const h=HM[x+z*W];const t=get(x,h-1,z);if(h>=12&&(t===GRASS||t===STONE)&&get(x,h,z)===A)set(x,h,z,FLOWER)}
+  // Lager
+  PH.forEach((p,i)=>{const [cx,cz]=p.pos;let s=0,c=0;for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){s+=HM[cx+dx+(cz+dz)*W];c++}const h=Math.round(s/c);
+    for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){const x=cx+dx,z=cz+dz;for(let y=1;y<H;y++){if(y<h-1)set(x,y,z,get(x,y,z)===A||get(x,y,z)===WATER?DIRT:get(x,y,z));else if(y===h-1)set(x,y,z,Math.abs(dx)<=1||Math.abs(dz)<=1?GRAVEL:(h>27?SNOW:GRASS));else set(x,y,z,A)}HM[x+z*W]=h}
+    // Hütte 3×3
+    const hx=cx+2,hz=cz-3;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(let y=h;y<h+2;y++){if(dx===0&&dz===1&&y<h+2)continue;if(Math.abs(dx)===1||Math.abs(dz)===1)set(hx+dx,y,hz+dz,PLANK,1)}
+    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)set(hx+dx,h+2,hz+dz,R1+i,1);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)set(hx+dx,h+3,hz+dz,R1+i,1);
+    set(hx,h+1,hz,LAMP,1);
+    for(let y=h;y<h+6;y++)set(cx-3,y,cz-3,LOG,1);set(cx-2,h+5,cz-3,R1+i,1);set(cx-2,h+4,cz-3,R1+i,1);set(cx-1,h+5,cz-3,R1+i,1);
+    p.h=h;p.hut=[hx,hz]});
+  // Kletterwand am Basislager
+  const b=PH[0];WALL.x0=b.pos[0]-5;WALL.z=b.pos[1]+4;WALL.y0=b.h;WALL.top=b.h+7;
+  for(let x=WALL.x0;x<WALL.x0+6;x++)for(let y=b.h;y<WALL.top;y++)set(x,y,WALL.z,HOLDS,1);
+}
+const WALL={};
+
+/* ===== Textur-Atlas ===== */
+const TS=16,AC=8,AR=4;const atlas=document.createElement('canvas');atlas.width=TS*AC;atlas.height=TS*AR;
+function makeAtlas(){const g=atlas.getContext('2d');seed=99;
+  const tile=(i,fn)=>{const ox=(i%AC)*TS,oy=Math.floor(i/AC)*TS;for(let y=0;y<TS;y++)for(let x=0;x<TS;x++){const c=fn(x,y,rnd());if(!c)continue;g.fillStyle=c;g.fillRect(ox+x,oy+y,1,1)}};
+  const v=(h,s,l,j,r)=>`hsl(${h},${s}%,${l+(r-.5)*j}%)`;
+  tile(0,(x,y,r)=>v(100,50,44,10,r));tile(1,(x,y,r)=>y<4+(x*7%3)?v(100,50,44,10,r):v(28,40,36,10,r));tile(2,(x,y,r)=>v(28,40,36,12,r));
+  tile(3,(x,y,r)=>v(210,6,56,14,r));tile(4,(x,y,r)=>v(210,40,96,4,r));tile(22,(x,y,r)=>y<5?v(210,40,96,4,r):v(28,40,36,10,r));
+  tile(5,(x,y,r)=>v(28,45,(x%4===0?24:32),8,r));tile(6,(x,y,r)=>{const d=Math.hypot(x-7.5,y-7.5);return v(34,45,d%3<1.4?38:48,6,r)});
+  tile(7,(x,y,r)=>r<.12?null:v(115,45,30+(r*14),2,r));tile(8,(x,y,r)=>v(45,55,78,8,r));tile(9,(x,y,r)=>v(205,70,55,8,r));
+  tile(10,(x,y,r)=>v(32,55,(y%4===0?44:58),6,r));
+  const hc=['#ff7a1a','#1f8fd0','#e63946','#ffc93c','#2f9e6a','#8a5cd6'];const hp=[[3,3],[11,4],[6,10],[12,12],[2,13],[9,7]];
+  tile(11,(x,y,r)=>{for(let k=0;k<hp.length;k++){if(Math.hypot(x-hp[k][0],y-hp[k][1])<2.3)return hc[k]}return v(32,55,(y%4===0?44:58),6,r)});
+  tile(12,(x,y,r)=>((x+y)%5===0||(x-y+16)%6===0)?v(185,90,70,10,r):v(210,6,52,12,r));tile(13,(x,y,r)=>(x<2||x>13||y<2||y>13)?'#3a2a1a':v(48,100,70,10,r));
+  tile(14,(x,y,r)=>v(30,10,60+(r>.7?-14:0),10,r));
+  tile(15,(x,y,r)=>{const d=Math.hypot(x-7.5,y-5.5);if(d<1.6)return '#ffd54a';if(d<4.6&&((Math.atan2(y-5.5,x-7.5)*5/Math.PI)%2+2)%2<1.3)return '#ffffff';if(x>=7&&x<=8&&y>8)return '#4f8f3a';return null});
+  const rc=PH.map(p=>p.c);for(let i=0;i<6;i++)tile(16+i,(x,y,r)=>{const c=rc[i];return r<.85?c:'rgba(255,255,255,.35)'});
+  tile(23,()=> '#ffffff');
+}
+const tileUV=i=>[(i%AC)/AC,Math.floor(i/AC)/AR];
+
+/* ===== WebGL ===== */
+const cv=document.getElementById('gl');const gl=cv.getContext('webgl',{antialias:false});
+if(!gl){document.body.innerHTML='<p style="padding:20px;font:700 18px Nunito">Dein Gerät kann leider kein WebGL. Probier einen anderen Browser.</p>';return}
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+const prog=gl.createProgram();
+gl.attachShader(prog,sh(gl.VERTEX_SHADER,`attribute vec3 p;attribute vec2 uv;attribute float s;uniform mat4 vp,m;uniform vec3 cam;varying vec2 vu;varying float vs,vf;
+void main(){vec4 w=m*vec4(p,1.);gl_Position=vp*w;vu=uv;vs=s;vf=clamp((length(w.xyz-cam)-38.)/52.,0.,1.);}`));
+gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D t;uniform vec3 fog;uniform vec4 tint;uniform float light,useT,alpha;varying vec2 vu;varying float vs,vf;
+void main(){vec4 c=useT>.5?texture2D(t,vu):vec4(1.);if(c.a<.5)discard;c.rgb*=tint.rgb;float l=vs>1.5?1.:vs*light;vec3 col=mix(c.rgb*l,fog,vf);gl_FragColor=vec4(col,alpha);}`));
+gl.linkProgram(prog);gl.useProgram(prog);
+const L={p:gl.getAttribLocation(prog,'p'),uv:gl.getAttribLocation(prog,'uv'),s:gl.getAttribLocation(prog,'s')};
+const U={};['vp','m','cam','t','fog','tint','light','useT','alpha'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+const tex=gl.createTexture();
+function upTex(){gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+function bindBuf(buf){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.enableVertexAttribArray(L.p);gl.vertexAttribPointer(L.p,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(L.uv);gl.vertexAttribPointer(L.uv,2,gl.FLOAT,false,24,12);gl.enableVertexAttribArray(L.s);gl.vertexAttribPointer(L.s,1,gl.FLOAT,false,24,20)}
+
+/* Mathe */
+const M={id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
+ mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o},
+ T(x,y,z){const o=M.id();o[12]=x;o[13]=y;o[14]=z;return o},S(x,y,z){const o=M.id();o[0]=x;o[5]=y;o[10]=z;return o},
+ RY(a){const o=M.id(),c=Math.cos(a),s=Math.sin(a);o[0]=c;o[2]=-s;o[8]=s;o[10]=c;return o},RX(a){const o=M.id(),c=Math.cos(a),s=Math.sin(a);o[5]=c;o[6]=s;o[9]=-s;o[10]=c;return o},
+ persp(f,a,n,fa){const t=1/Math.tan(f/2),o=new Float32Array(16);o[0]=t/a;o[5]=t;o[10]=(fa+n)/(n-fa);o[11]=-1;o[14]=2*fa*n/(n-fa);return o}};
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function lookAt(e,c){const z=nrm(sub(e,c)),x=nrm(cross([0,1,0],z)),y=cross(z,x);return{m:new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]),x,y,z}}
+
+/* ===== Chunk-Meshes ===== */
+const CS=16,NCX=W/CS,NCZ=D/CS;const chunks=[];
+const FACES=[ // dir, shade, corner list, tile index (0 top,1 side,2 bottom)
+ {d:[0,1,0],s:1,c:[[0,1,0],[1,1,0],[1,1,1],[0,1,1]],t:0},{d:[0,-1,0],s:.5,c:[[0,0,1],[1,0,1],[1,0,0],[0,0,0]],t:2},
+ {d:[1,0,0],s:.8,c:[[1,0,1],[1,1,1],[1,1,0],[1,0,0]],t:1},{d:[-1,0,0],s:.8,c:[[0,0,0],[0,1,0],[0,1,1],[0,0,1]],t:1},
+ {d:[0,0,1],s:.65,c:[[0,0,1],[0,1,1],[1,1,1],[1,0,1]],t:1},{d:[0,0,-1],s:.65,c:[[1,0,0],[1,1,0],[0,1,0],[0,0,0]],t:1}];
+const UVC=[[0,1],[0,0],[1,0],[1,1]];
+function quad(out,pts,ti,s){const [u0,v0]=tileUV(ti),du=1/AC-.002,dv=1/AR-.002;const vs=pts.map((p,k)=>[...p,u0+.001+UVC[k][0]*du,v0+.001+UVC[k][1]*dv,s]);
+  for(const k of [0,1,2,0,2,3])out.push(...vs[k])}
+function buildChunk(cx,cz){const op=[],tr=[];
+  for(let x=cx*CS;x<cx*CS+CS;x++)for(let z=cz*CS;z<cz*CS+CS;z++)for(let y=0;y<H;y++){const b=world[I(x,y,z)];if(!b)continue;
+    if(b===FLOWER){const ti=15;quad(op,[[x+.15,y,z+.15],[x+.15,y+.8,z+.15],[x+.85,y+.8,z+.85],[x+.85,y,z+.85]],ti,.95);quad(op,[[x+.85,y,z+.15],[x+.85,y+.8,z+.15],[x+.15,y+.8,z+.85],[x+.15,y,z+.85]],ti,.95);continue}
+    const tl=TILES[b];for(const f of FACES){const n=get(x+f.d[0],y+f.d[1],z+f.d[2]);
+      if(b===WATER){if(n!==A&&n!==FLOWER)continue}else if(solid(n)&&n!==LEAF&&!(b!==LEAF&&n===LEAF&&false))continue;else if(n===LEAF&&b===LEAF)continue;
+      const s=b===LAMP?2:f.s;const pts=f.c.map(c=>[x+c[0],y+(b===WATER&&f.t===0?c[1]*.85:c[1]),z+c[2]]);quad(b===WATER?tr:op,pts,tl[f.t],s)}}
+  const ch=chunks[cx+cz*NCX]||(chunks[cx+cz*NCX]={o:gl.createBuffer(),t:gl.createBuffer()});
+  gl.bindBuffer(gl.ARRAY_BUFFER,ch.o);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(op),gl.STATIC_DRAW);ch.on=op.length/6;
+  gl.bindBuffer(gl.ARRAY_BUFFER,ch.t);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(tr),gl.STATIC_DRAW);ch.tn=tr.length/6}
+function rebuildAt(x,z){const cx=Math.floor(x/CS),cz=Math.floor(z/CS);const todo=new Set([cx+','+cz]);
+  if(x%CS===0&&cx>0)todo.add((cx-1)+','+cz);if(x%CS===CS-1&&cx<NCX-1)todo.add((cx+1)+','+cz);if(z%CS===0&&cz>0)todo.add(cx+','+(cz-1));if(z%CS===CS-1&&cz<NCZ-1)todo.add(cx+','+(cz+1));
+  todo.forEach(k=>{const [a,b]=k.split(',').map(Number);buildChunk(a,b)})}
+// Würfel für Figuren
+const cubeBuf=gl.createBuffer();{const o=[];for(const f of FACES)quad(o,f.c.map(c=>[c[0]-.5,c[1]-.5,c[2]-.5]),23,f.s);gl.bindBuffer(gl.ARRAY_BUFFER,cubeBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(o),gl.STATIC_DRAW)}
+const lineBuf=gl.createBuffer();{const e=[];const c=[[0,0,0],[1,0,0],[1,0,1],[0,0,1],[0,1,0],[1,1,0],[1,1,1],[0,1,1]];for(const [a,b] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]])for(const k of [a,b]){const p=c[k].map(v=>v*1.004-.002);e.push(...p,0,0,2)}gl.bindBuffer(gl.ARRAY_BUFFER,lineBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(e),gl.STATIC_DRAW)}
+const hex=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255,1];
+
+/* ===== Spielstand ===== */
+const ITEMS={erde:{n:'Erde',b:DIRT},stein:{n:'Stein',b:STONE},holz:{n:'Holz',b:LOG},planke:{n:'Planke',b:PLANK},griffwand:{n:'Griffwand',b:HOLDS},laterne:{n:'Laterne',b:LAMP},schnee:{n:'Schnee',b:SNOW},kies:{n:'Kies',b:GRAVEL},kristall:{n:'Kristall',b:CRYS},edelweiss:{n:'Edelweiß',b:FLOWER},gipfelkreuz:{n:'Gipfelkreuz',b:LOG,special:1}};
+const DROP={[GRASS]:'erde',[DIRT]:'erde',[SAND]:'erde',[STONE]:'stein',[SNOW]:'schnee',[LOG]:'holz',[PLANK]:'planke',[HOLDS]:'griffwand',[CRYS]:'kristall',[LAMP]:'laterne',[GRAVEL]:'kies',[FLOWER]:'edelweiss'};
+const RECIPES=[{out:'planke',n:2,need:{holz:1},d:'Für Böden, Hütten und Brücken.'},{out:'griffwand',n:1,need:{planke:2,stein:1},d:'Eine Kletterwand mit bunten Griffen. Dein Affe kann daran hochklettern!'},
+ {out:'laterne',n:1,need:{kristall:1,holz:1},d:'Leuchtet in der Nacht. Schön für dein Lager.'},{out:'gipfelkreuz',n:1,need:{holz:4,kristall:1},d:'Für ganz oben. Wer stellt es auf den Gipfel?'}];
+const st={inv:{erde:0,stein:0,holz:0,planke:0,griffwand:3,laterne:0,schnee:0,kies:0,kristall:0,edelweiss:0,gipfelkreuz:0},got:{},placed:{},q:{},edits:[],climbed:0,cross:0,stamps:[]};
+try{const s=JSON.parse(localStorage.getItem('gipfelwelt1')||'null');if(s)Object.assign(st,s)}catch(e){}
+let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('gipfelwelt1',JSON.stringify(st))}catch(e){}},400)};
+
+/* ===== Tiere & Aufgaben ===== */
+const NPCS=[
+ {id:'moritz',n:'Murmeltier Moritz',kind:'marmot',col:['#9b7a52','#e9d6b5'],at:[PH[0].pos[0]-2,PH[0].pos[1]+1],ph:0,
+  qs:[{t:'Sammle 5 Holz von den Bäumen. Tipp: Klick auf einen Stamm.',ok:()=>(st.got.holz||0)>=5,r:{kristall:2},rt:'2 Kristalle'},
+      {t:'Mach im Rezeptbuch Griffwand-Blöcke und setz 3 Stück irgendwo hin. Wir bauen eine Boulderwand!',ok:()=>(st.placed.griffwand||0)>=3,r:{laterne:1},rt:'eine Laterne und den Stempel „Routenbauer“',stamp:'Routenbauer'}]},
+ {id:'greta',n:'Gämse Greta',kind:'goat',col:['#7b5a3a','#f1e3cc'],horn:'hook',at:[17,79],ph:0,
+  qs:[{t:'Technik der Woche: Schwerpunkt & Eindrehen! Kletter die große Griffwand am Basislager bis ganz nach oben.',ok:()=>st.climbed,r:{edelweiss:3},rt:'3 Edelweiß und den Stempel „Eindreher“',stamp:'Eindreher'}]},
+ {id:'stefan',n:'Steinbock Stefan',kind:'goat',col:['#8b7355','#d8c7a8'],horn:'big',at:[PH[1].pos[0]-3,PH[1].pos[1]+2],ph:1,
+  qs:[{t:'Ab dem 4.1. ist meine Hütte offen. Bis dahin brauche ich 10 Steine für den Kamin. Bringst du sie mir?',ok:()=>st.inv.stein>=10,take:{stein:10},r:{kristall:3},rt:'3 Kristalle'}]},
+ {id:'yeti',n:'Gipfel-Yeti',kind:'yeti',col:['#eef4fb','#9fc7e8'],at:[PH[5].pos[0]-2,PH[5].pos[1]+2],ph:5,
+  qs:[{t:'Ein Gipfel ohne Kreuz? Bau im Rezeptbuch ein Gipfelkreuz und stell es hier oben auf.',ok:()=>st.cross,r:{kristall:5},rt:'5 Kristalle und den Stempel „Gipfelstürmer“',stamp:'Gipfelstürmer'}]}];
+NPCS.forEach(n=>{n.y=0});
+
+/* ===== Spieler ===== */
+const P={x:13.5,y:0,z:83.5,vx:0,vy:0,vz:0,yaw:2.5,onG:false,walk:0};
+let camYaw=-.64,camPitch=.45,camDist=8;
+
+/* ===== Eingabe ===== */
+const keys={};let mode='mine',sel='griffwand',mouse=null,target=null;
+addEventListener('keydown',e=>{if(document.querySelector('.panel')){if(e.key==='Escape')closePanel();return}const k=e.key.toLowerCase();keys[k]=1;if(k==='arrowup')keys.w=1;if(k==='arrowdown')keys.s=1;if(k==='arrowleft')keys.q=1;if(k==='arrowright')keys.e2=1;
+  if(k==='b')setMode(mode==='mine'?'build':'mine');if(k==='c')craftPanel();if(k==='h')helpPanel();if(k==='e'||k==='f')talk();
+  const n=Number(e.key);if(n>=1&&n<=9){const ks=Object.keys(ITEMS).filter(k=>!ITEMS[k].special);if(ks[n-1]){sel=ks[n-1];setMode('build');drawHot()}}if(k===' ')e.preventDefault()});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=0;if(k==='arrowup')keys.w=0;if(k==='arrowdown')keys.s=0;if(k==='arrowleft')keys.q=0;if(k==='arrowright')keys.e2=0});
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:0,btn:e.button,id:e.pointerId};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')mouse=[e.clientX,e.clientY];if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;
+  if(drag.moved>6){camYaw-=dx*.008;camPitch=Math.max(.08,Math.min(1.25,camPitch+dy*.006))}});
+cv.addEventListener('pointerup',e=>{if(drag&&drag.moved<=6){if(e.pointerType==='mouse')mouse=[e.clientX,e.clientY];pick();if(drag.btn===2)doBuild();else if(mode==='mine')doMine();else doBuild()}drag=null});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{camDist=Math.max(3,Math.min(16,camDist+e.deltaY*.01));e.preventDefault()},{passive:false});
+addEventListener('touchstart',()=>document.body.classList.add('touch'),{once:true});
+document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k;const on=e=>{e.preventDefault();keys[k]=1},off=e=>{e.preventDefault();keys[k]=0};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
+document.getElementById('tMine').onclick=()=>{mouse=null;pick();doMine()};document.getElementById('tBuild').onclick=()=>{mouse=null;pick();doBuild()};document.getElementById('tTalk').onclick=()=>talk();
+document.getElementById('mode').onclick=()=>setMode(mode==='mine'?'build':'mine');
+document.getElementById('bCraft').onclick=()=>craftPanel();document.getElementById('bHelp').onclick=()=>helpPanel();
+function setMode(m){mode=m;const b=document.getElementById('mode');b.textContent=m==='mine'?'Abbauen':'Bauen';b.style.background=m==='mine'?'#17407a':'#2f9e6a'}
+
+/* ===== Picking ===== */
+let camE=[0,0,0],camB=null,aspect=1;const FOV=1.0;
+function pick(){target=null;if(!camB)return;let nx=0,ny=0;if(mouse){const r=cv.getBoundingClientRect();nx=(mouse[0]-r.left)/r.width*2-1;ny=-((mouse[1]-r.top)/r.height*2-1)}
+  const t=Math.tan(FOV/2);const dir=nrm([-camB.z[0]+camB.x[0]*nx*t*aspect+camB.y[0]*ny*t,-camB.z[1]+camB.x[1]*nx*t*aspect+camB.y[1]*ny*t,-camB.z[2]+camB.x[2]*nx*t*aspect+camB.y[2]*ny*t]);
+  let [x,y,z]=camE.map(Math.floor);const st_=dir.map(Math.sign);const tD=dir.map(d=>Math.abs(1/(d||1e-9)));let tM=[0,1,2].map(i=>{const o=camE[i];return dir[i]>0?(Math.floor(o)+1-o)*tD[i]:(o-Math.floor(o))*tD[i]});let face=null,dist=0;
+  for(let i=0;i<120&&dist<camDist+9;i++){const b=get(x,y,z);if(b&&b!==WATER){const dp=Math.hypot(x+.5-P.x,y+.5-P.y-.8,z+.5-P.z);if(dp<=6.5)target={x,y,z,face,b};return}
+    const a=tM[0]<tM[1]?(tM[0]<tM[2]?0:2):(tM[1]<tM[2]?1:2);dist=tM[a];tM[a]+=tD[a];if(a===0)x+=st_[0];else if(a===1)y+=st_[1];else z+=st_[2];face=[0,0,0];face[a]=-st_[a]}}
+
+/* ===== Aktionen ===== */
+function toast(t,ms=2600){const m=document.getElementById('msg');const d=document.createElement('div');d.className='card';d.textContent=t;m.prepend(d);while(m.children.length>3)m.lastChild.remove();setTimeout(()=>d.remove(),ms)}
+function edit(x,y,z,b){set(x,y,z,b);st.edits.push([x,y,z,b]);if(st.edits.length>4000)st.edits.splice(0,1000);rebuildAt(x,z);save()}
+function doMine(){if(!target)return toast('Ziel auf einen Block in deiner Nähe.');const {x,y,z,b}=target;if(prot[I(x,y,z)])return toast('Die Hütten und die Kletterwand bleiben stehen!');if(y===0)return toast('Tiefer geht es nicht.');
+  const it=DROP[b];edit(x,y,z,A);if(b===FLOWER&&false){}if(it){st.inv[it]++;st.got[it]=(st.got[it]||0)+1;toast(`+1 ${ITEMS[it].n}`,1200)}else if(b===LEAF&&Math.random()<.2){toast('Raschel! Nur Blätter.',1000)}
+  if(get(x,y+1,z)===FLOWER)edit(x,y+1,z,A);drawHot();checkQuests()}
+function doBuild(){if(!target||!target.face)return toast('Ziel auf einen Block, an den du anbauen willst.');const x=target.x+target.face[0],y=target.y+target.face[1],z=target.z+target.face[2];
+  if(get(x,y,z)!==A&&get(x,y,z)!==WATER&&get(x,y,z)!==FLOWER)return;if(st.inv[sel]<1)return toast(`Du hast keine ${ITEMS[sel].n}. Schau ins Rezeptbuch!`);
+  if(sel==='gipfelkreuz'){for(let k=0;k<5;k++)if(get(x,y+k,z)!==A)return toast('Hier ist kein Platz für das Kreuz.');for(let k=0;k<5;k++)edit(x,y+k,z,LOG);edit(x+1,y+3,z,LOG);edit(x-1,y+3,z,LOG);st.inv.gipfelkreuz--;
+    if(Math.hypot(x-PH[5].pos[0],z-PH[5].pos[1])<10){st.cross=1;toast('Das Gipfelkreuz steht! Sag es dem Yeti.')}else toast('Ein Kreuz! Auf dem Gipfel wäre es noch schöner.');drawHot();checkQuests();return}
+  const b=ITEMS[sel].b;if(solid(b)&&Math.abs(x+.5-P.x)<.8&&Math.abs(z+.5-P.z)<.8&&y>=Math.floor(P.y)-0&&y<=P.y+1.6)return toast('Da stehst du gerade selbst.');
+  edit(x,y,z,b);st.inv[sel]--;st.placed[sel]=(st.placed[sel]||0)+1;drawHot();checkQuests()}
+function nearNpc(){let best=null,bd=3.2;NPCS.forEach(n=>{const d=Math.hypot(n.at[0]+.5-P.x,n.at[1]+.5-P.z);if(d<bd){bd=d;best=n}});return best}
+function talk(){const n=nearNpc();if(!n)return toast('Geh näher an ein Tier heran.');npcPanel(n)}
+function qi(n){return st.q[n.id]||0}
+function checkQuests(){NPCS.forEach(n=>{const q=n.qs[qi(n)];if(q&&!q.flag&&q.ok()){q.flag=1;toast(`${n.n}: Du hast es geschafft! Komm vorbei.`,3500)}})}
+
+/* ===== Panels ===== */
+function panel(html){document.getElementById('panel').innerHTML=`<div class="panel"><div role="dialog" aria-modal="true"><button class="x" aria-label="Schließen">×</button>${html}</div></div>`;
+  const p=document.querySelector('.panel');p.addEventListener('click',e=>{if(e.target===p||e.target.closest('.x'))closePanel()});return p}
+function closePanel(){document.getElementById('panel').innerHTML=''}
+function icon(item){const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d');const b=ITEMS[item].b;const ti=item==='gipfelkreuz'?5:(TILES[b][1]);const [u,v]=tileUV(ti);g.drawImage(atlas,u*atlas.width,v*atlas.height,TS,TS,0,0,TS,TS);
+  if(item==='gipfelkreuz'){g.clearRect(0,0,TS,TS);g.fillStyle='#6b4a2b';g.fillRect(7,1,3,14);g.fillRect(3,4,11,3)}return c}
+function craftPanel(){const p=panel(`<h2>Rezeptbuch</h2><p>Aus Material wird Kletterzeug. Material bekommst du, wenn du Blöcke abbaust.</p><div id="recs"></div>`);
+  const box=p.querySelector('#recs');RECIPES.forEach((r,i)=>{const can=Object.entries(r.need).every(([k,v])=>st.inv[k]>=v);const row=document.createElement('div');row.className='rec';
+    row.appendChild(icon(r.out));const t=document.createElement('div');t.innerHTML=`<b>${r.n}× ${ITEMS[r.out].n}</b><div class="need">${Object.entries(r.need).map(([k,v])=>`<b class="${st.inv[k]>=v?'':'no'}">${v} ${ITEMS[k].n}</b> (hast ${st.inv[k]})`).join(' + ')}</div><div class="need">${r.d}</div>`;row.appendChild(t);
+    const b=document.createElement('button');b.className='btn'+(can?' y':'');b.textContent='Bauen';b.disabled=!can;b.style.opacity=can?1:.45;b.onclick=()=>{Object.entries(r.need).forEach(([k,v])=>st.inv[k]-=v);st.inv[r.out]+=r.n;save();drawHot();checkQuests();toast(`${r.n}× ${ITEMS[r.out].n} gebaut!`);sel=r.out;setMode('build');drawHot();craftPanel()};row.appendChild(b);box.appendChild(row)})}
+function npcPanel(n){const i=qi(n),q=n.qs[i];const col=n.col[0];const lock=!open(n.ph);
+  let body;if(!q)body=`<div class="quest done">Danke für deine Hilfe! Wir sehen uns im Training.</div>`;
+  else if(q.ok())body=`<div class="quest done">${q.t}<br><br>Geschafft! Belohnung: ${q.rt}.</div><button class="btn y" id="claim" style="margin-top:12px">Belohnung holen</button>`;
+  else body=`<div class="quest">${q.t}</div>`;
+  const p=panel(`<div class="npc"><div class="face" style="background:${col}">${n.n.split(' ').pop()[0]}</div><div><h2>${n.n}</h2>${lock?`<p><b>${PH[n.ph].n} öffnet am ${fmtD(PH[n.ph].from)}.</b></p>`:''}${body}</div></div>${n.id==='moritz'?weekBox():''}`);
+  const c=p.querySelector('#claim');if(c)c.onclick=()=>{if(q.take)Object.entries(q.take).forEach(([k,v])=>st.inv[k]-=v);Object.entries(q.r).forEach(([k,v])=>st.inv[k]+=v);if(q.stamp)st.stamps.push(q.stamp);st.q[n.id]=i+1;save();drawHot();
+    panel(`<h2>Super gemacht!</h2><p>${n.n} gibt dir ${q.rt}.</p>${q.stamp?`<p><b>Neuer Stempel: ${q.stamp}</b></p>`:''}<p class="need">In der fertigen App landet so etwas als Stempel in deinem Hüttenbuch und bringt ein Kartenpäckchen.</p>`)}}
+function weekBox(){return `<h3>Diese Woche im Training</h3><p><b>Technik:</b> Schwerpunkt &amp; Eindrehen<br><b>Mo Bouldern:</b> Ohne Hände klettern, Flags, Drop knee<br><b>Mi Klettern &amp; Speed:</b> Abschnitte verbinden, Routen lesen, Klipppositionen</p>`}
+function helpPanel(){panel(`<h2>Gipfelwelt</h2><p>Der Gipfelpfad als Welt zum Erkunden. Folge dem Kiesweg vom Start bis zum Gipfel. Jedes Lager öffnet, wenn im Training die Etappe beginnt.</p>
+  <h3>Steuerung</h3><p><kbd>W A S D</kbd> laufen · <kbd>Leertaste</kbd> springen · Maus ziehen: Kamera drehen · Mausrad: Zoom<br>Klick: abbauen oder bauen (<kbd>B</kbd> wechselt) · Rechtsklick: bauen<br><kbd>1</kbd>–<kbd>9</kbd> Block wählen · <kbd>C</kbd> Rezeptbuch · <kbd>E</kbd> mit Tieren reden</p>
+  <p>Am Handy: Steuerkreuz links, Knöpfe rechts, Kamera mit dem Finger drehen. Das Kreuz in der Mitte zeigt, welchen Block du triffst.</p>
+  <h3>Tipp</h3><p>Lauf gegen eine Griffwand, dann klettert dein Affe daran hoch.</p><p class="need">Prototyp: Der Spielstand bleibt nur auf diesem Gerät.</p><button class="btn y" id="go" style="margin-top:6px">Los geht's</button>`).querySelector('#go').onclick=closePanel}
+
+/* ===== Hotbar ===== */
+function drawHot(){const h=document.getElementById('hot');h.innerHTML='';Object.keys(ITEMS).forEach((k,i)=>{if(!st.inv[k]&&!['erde','stein','holz','planke','griffwand'].includes(k))return;const b=document.createElement('button');b.className='slot';b.setAttribute('aria-pressed',sel===k);b.title=ITEMS[k].n;b.setAttribute('aria-label',`${ITEMS[k].n}: ${st.inv[k]}`);
+  b.appendChild(icon(k));const n=document.createElement('i');n.textContent=st.inv[k];b.appendChild(n);if(i<9){const kk=document.createElement('span');kk.className='k';kk.textContent=i+1;b.appendChild(kk)}b.onclick=()=>{sel=k;setMode('build');drawHot()};h.appendChild(b)})}
+
+/* ===== Physik ===== */
+function collides(x,y,z){for(let ix=Math.floor(x-.3);ix<=Math.floor(x+.3);ix++)for(let iz=Math.floor(z-.3);iz<=Math.floor(z+.3);iz++)for(let iy=Math.floor(y);iy<=Math.floor(y+1.5);iy++)if(solid(get(ix,iy,iz)))return get(ix,iy,iz)||1;return 0}
+function step(dt){const f=(keys.w?1:0)-(keys.s?1:0),r=(keys.d?1:0)-(keys.a?1:0);if(keys.q)camYaw+=dt*2;if(keys.e2)camYaw-=dt*2;
+  let mx=0,mz=0;if(f||r){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);const rx=-fz,rz=fx;mx=fx*f+rx*r;mz=fz*f+rz*r;const l=Math.hypot(mx,mz);mx/=l;mz/=l;P.yaw=Math.atan2(mx,mz);P.walk+=dt*10}
+  const sp=5.2;let climbing=false;
+  for(const [ax,v] of [['x',mx*sp*dt],['z',mz*sp*dt]]){const nx=P.x+(ax==='x'?v:0),nz=P.z+(ax==='z'?v:0);const c=collides(nx,P.y,nz);
+    if(!c){P.x=nx;P.z=nz}else if(c===HOLDS){climbing=true}else if(P.onG&&!collides(nx,P.y+1.05,nz)){P.y+=1.05;P.x=nx;P.z=nz}}
+  if(climbing){P.vy=4.2}else P.vy-=24*dt;if(keys[' ']&&P.onG){P.vy=8.2;P.onG=false}
+  let ny=P.y+P.vy*dt;if(collides(P.x,ny,P.z)){if(P.vy<0){P.y=Math.floor(ny)+1;P.onG=true}P.vy=0}else{P.y=ny;P.onG=false}
+  if(P.y<-5){P.x=13.5;P.z=83.5;P.y=HM[13+83*W]+1}
+  if(!st.climbed&&P.onG&&P.y>=WALL.top-.1&&P.x>WALL.x0-1&&P.x<WALL.x0+7&&Math.abs(P.z-WALL.z)<2.5){st.climbed=1;save();toast('Ganz oben! Greta wird staunen.',3500);checkQuests()}}
+
+/* ===== Zeichnen ===== */
+function skyCol(){const h=now.getHours()+now.getMinutes()/60;if(h>=7&&h<17)return{sky:[.55,.78,1],light:1};if(h>=17&&h<20)return{sky:[.98,.62,.45],light:.8};if(h>=5&&h<7)return{sky:[.95,.75,.6],light:.75};return{sky:[.07,.11,.25],light:.42}}
+function drawCube(mat,col){gl.uniformMatrix4fv(U.m,false,mat);gl.uniform4fv(U.tint,col);gl.drawArrays(gl.TRIANGLES,0,36)}
+function part(base,x,y,z,sx,sy,sz,col,rx){let m=M.mul(base,M.T(x,y,z));if(rx){m=M.mul(m,M.T(0,sy/2,0));m=M.mul(m,M.RX(rx));m=M.mul(m,M.T(0,-sy/2,0))}drawCube(M.mul(m,M.S(sx,sy,sz)),hex(col))}
+function drawMonkey(px,py,pz,yaw,walk){const b=M.mul(M.T(px,py,pz),M.RY(yaw));const sw=Math.sin(walk)*.6;const F='#8a5a3b',S='#f2d2b0';
+  part(b,0,.62,0,.55,.6,.38,F);part(b,0,.62,.17,.36,.42,.06,S);part(b,0,1.18,0,.52,.48,.46,F);part(b,0,1.14,.22,.38,.3,.06,S);
+  part(b,-.33,1.24,0,.14,.18,.1,F);part(b,.33,1.24,0,.14,.18,.1,F);part(b,-.1,1.24,.26,.07,.07,.02,'#1b1b1b');part(b,.1,1.24,.26,.07,.07,.02,'#1b1b1b');
+  part(b,-.36,.6,0,.15,.52,.15,F,sw);part(b,.36,.6,0,.15,.52,.15,F,-sw);part(b,-.14,.16,0,.17,.32,.17,F,-sw);part(b,.14,.16,0,.17,.32,.17,F,sw);part(b,0,.5,-.3,.08,.08,.36,F)}
+function drawNpc(n,t){const [x,z]=n.at;if(!n.y){let y=H-1;while(y>0&&!solid(get(x,y,z)))y--;n.y=y+1}const yaw=Math.atan2(P.x-(x+.5),P.z-(z+.5));const b=M.mul(M.T(x+.5,n.y+Math.abs(Math.sin(t*2+x))*.05,z+.5),M.RY(yaw));const [c1,c2]=n.col;
+  if(n.kind==='marmot'){part(b,0,.45,0,.6,.8,.5,c1);part(b,0,.4,.2,.4,.5,.15,c2);part(b,0,1.0,0,.5,.42,.46,c1);part(b,0,.95,.24,.3,.22,.04,c2);part(b,-.12,1.04,.24,.06,.06,.02,'#111');part(b,.12,1.04,.24,.06,.06,.02,'#111');part(b,0,.86,.25,.1,.1,.03,'#fff')}
+  else if(n.kind==='goat'){part(b,0,.85,0,.55,.5,1.0,c1);[[-.2,.35],[.2,.35],[-.2,-.35],[.2,-.35]].forEach(([lx,lz])=>part(b,lx,.32,lz,.14,.64,.14,c1));part(b,0,1.3,.55,.4,.42,.42,c1);part(b,0,1.2,.78,.3,.24,.1,c2);
+    part(b,-.1,1.4,.77,.06,.06,.02,'#111');part(b,.1,1.4,.77,.06,.06,.02,'#111');if(n.horn==='big'){part(b,-.15,1.75,.4,.1,.5,.1,'#6b5a44',-.6);part(b,.15,1.75,.4,.1,.5,.1,'#6b5a44',-.6)}else{part(b,-.12,1.64,.5,.07,.3,.07,'#2b2420',-.3);part(b,.12,1.64,.5,.07,.3,.07,'#2b2420',-.3)}}
+  else{part(b,0,1.1,0,1.1,1.6,.8,c1);part(b,0,1.5,.38,.66,.5,.08,c2);part(b,-.18,1.62,.43,.1,.1,.02,'#1b2a44');part(b,.18,1.62,.43,.1,.1,.02,'#1b2a44');part(b,-.75,1.2,0,.35,1.1,.35,c1,Math.sin(t*3)*.4);part(b,.75,1.2,0,.35,1.1,.35,c1,-Math.sin(t*3)*.4)}
+  const q=n.qs[qi(n)];if(q){const bob=Math.sin(t*3)*.1;const h=n.kind==='yeti'?2.5:n.kind==='goat'?2.3:1.6;const qb=M.mul(M.T(x+.5,n.y+h+bob,z+.5),M.RY(t));part(qb,0,0,0,.18,.4,.18,q.ok()?'#2f9e6a':'#ffc93c');part(qb,0,-.36,0,.18,.18,.18,q.ok()?'#2f9e6a':'#ffc93c')}}
+let last=performance.now(),tt=0;
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;tt+=dt;if(!document.querySelector('.panel'))step(dt);
+  const dpr=Math.min(devicePixelRatio||1,1.5);const w=Math.floor(cv.clientWidth*dpr),h=Math.floor(cv.clientHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);aspect=w/h;
+  const sc=skyCol();gl.clearColor(...sc.sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+  const head=[P.x,P.y+1.3,P.z];let dist=camDist;const dirv=[Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch)];
+  for(let d=.5;d<camDist;d+=.25){const p=head.map((v,i)=>v+dirv[i]*d);if(solid(get(Math.floor(p[0]),Math.floor(p[1]),Math.floor(p[2])))){dist=Math.max(1.2,d-.4);break}}
+  camE=head.map((v,i)=>v+dirv[i]*dist);camB=lookAt(camE,head);const vp=M.mul(M.persp(FOV,aspect,.1,160),camB.m);
+  gl.uniformMatrix4fv(U.vp,false,vp);gl.uniform3fv(U.cam,camE);gl.uniform3fv(U.fog,sc.sky);gl.uniform1f(U.light,sc.light);gl.uniform1i(U.t,0);gl.uniform1f(U.alpha,1);
+  gl.uniform1f(U.useT,1);gl.uniform4fv(U.tint,[1,1,1,1]);gl.uniformMatrix4fv(U.m,false,M.id());
+  for(const c of chunks){if(!c.on)continue;bindBuf(c.o);gl.drawArrays(gl.TRIANGLES,0,c.on)}
+  gl.uniform1f(U.useT,0);bindBuf(cubeBuf);drawMonkey(P.x,P.y,P.z,P.yaw,P.walk);NPCS.forEach(n=>drawNpc(n,tt));
+  if(mouse||document.body.classList.contains('touch'))pick();
+  if(target){bindBuf(lineBuf);gl.uniformMatrix4fv(U.m,false,M.T(target.x,target.y,target.z));gl.uniform4fv(U.tint,mode==='mine'?[1,1,1,1]:[1,.85,.2,1]);gl.drawArrays(gl.LINES,0,24)}
+  gl.uniform1f(U.useT,1);gl.uniform4fv(U.tint,[1,1,1,1]);gl.uniformMatrix4fv(U.m,false,M.id());gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(U.alpha,.72);
+  for(const c of chunks){if(!c.tn)continue;bindBuf(c.t);gl.drawArrays(gl.TRIANGLES,0,c.tn)}gl.depthMask(true);gl.disable(gl.BLEND);
+  hud();requestAnimationFrame(frame)}
+let hudT=0;function hud(){if(tt-hudT<.2)return;hudT=tt;
+  let ci=0,bd=1e9;PH.forEach((p,i)=>{const d=Math.hypot(p.pos[0]-P.x,p.pos[1]-P.z);if(d<bd){bd=d;ci=i}});const p=PH[ci];
+  document.getElementById('where').textContent=bd<9?p.n:Math.hypot(13-P.x,84-P.z)<6?'Start am Talboden':'Auf dem Gipfelpfad';
+  document.getElementById('stage').textContent=`Jetzt im Training: ${PH[cur].n} · ${PH[cur].p}`;
+  document.getElementById('goal').textContent=bd<9?(open(ci)?`${p.p}: Hütte offen`:`${p.p}: öffnet am ${fmtD(p.from)}`):'';
+  const gn=NPCS.find(n=>n.qs[qi(n)]&&open(n.ph))||NPCS.find(n=>n.qs[qi(n)]);const g=gn?gn.at:PH[Math.min(cur+1,5)].pos;
+  const ang=Math.atan2(g[0]-P.x,g[1]-P.z)-camYaw+Math.PI;document.getElementById('arrow').setAttribute('transform',`rotate(${(-ang*180/Math.PI).toFixed(0)})`);
+  document.getElementById('dist').textContent=gn?`${gn.n.split(' ').pop()} · ${Math.round(Math.hypot(g[0]-P.x,g[1]-P.z))} m`:'';
+  const n=nearNpc();document.getElementById('near').innerHTML=n?`<div class="card" style="font-weight:800">${n.n} · <kbd>E</kbd> reden</div>`:''}
+
+/* ===== Start ===== */
+gen();st.edits.forEach(([x,y,z,b])=>set(x,y,z,b));makeAtlas();upTex();
+for(let cx=0;cx<NCX;cx++)for(let cz=0;cz<NCZ;cz++)buildChunk(cx,cz);
+P.y=HM[13+83*W]+.01;let yy=H-1;while(yy>0&&!solid(get(13,yy,83)))yy--;P.y=yy+1;
+setMode('mine');drawHot();helpPanel();requestAnimationFrame(frame);
+window.__gw={P,st,get:()=>({target,chunks:chunks.length})};
+})();
+</script></body></html>

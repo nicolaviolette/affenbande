@@ -266,6 +266,8 @@ details summary{cursor:pointer;min-height:32px}
 .bnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 @media(max-width:1400px) and (min-width:861px){.nav .ic{display:none}.nav button{padding:8px 9px}}
 .bnav button{font-size:10.5px}
+.chip.wrap{white-space:normal;font-weight:700}
+.field>small{font-size:14px;margin-top:-4px}
 
 </style></head><body>
 <header class="top" id="top"></header>
@@ -607,6 +609,20 @@ const SOURCES = [
  ['Lattice Training: Is pull-up training a waste of time?','https://latticetraining.com/blog/pull-ups-dimishing-returns'],
  ['BMC: Growing pains – training young climbers','https://thebmc.co.uk/growing-pains-training-young-climbers']
 ];
+
+/* ===== Tagebuch: Antworten zum Antippen & Grade ===== */
+const GRADES_UIAA=['3','4-','4','4+','5-','5','5+','6-','6','6+','7-','7','7+','8-','8','8+','9-','9','9+'];
+const GRADES_FB=['3','4','4+','5','5+','6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+'];
+const HALL_COLORS=['Gelb','Grün','Blau','Rot','Schwarz','Weiß','Lila','Orange','Pink'];
+const OPT={
+ good:['Ich habe etwas Neues geschafft','Ich habe es mehrmals versucht und nicht aufgegeben','Ich war mutig','Meine Füße waren leise und genau','Ich habe sicher und aufmerksam gesichert','Ich habe andere angefeuert oder ihnen geholfen','Ich war konzentriert'],
+ hard:['Die Kraft ging aus','Ich hatte Angst vorm Fallen','Ich wusste nicht, wie die Route geht','Meine Füße sind abgerutscht','Die Technik der Woche klappt noch nicht','Ich war unkonzentriert','Ich war müde','Sichern war noch schwierig'],
+ learn:['Fehler zeigen mir, woran ich arbeiten kann','Wenn ich übe, werde ich besser','Eine andere Lösung zu probieren hilft','Pausen geben mir wieder Kraft','Vorher genau anschauen spart Kraft','Ich kann mehr, als ich dachte','Nachfragen bringt mich weiter'],
+ cgood:['Ich war gut aufgewärmt','Ich habe die Boulder und Routen vorher genau angeschaut','Ich bin ruhig geblieben','Ich habe meine Flash-Versuche genutzt','Ich habe bis zum Schluss gekämpft','Ich habe meine Pausen gut eingeteilt'],
+ cchange:['Mir mehr Zeit zum Anschauen nehmen','Mich besser aufwärmen','Ruhiger atmen','Mehr trinken und essen','Nach einem Fehlversuch etwas anderes probieren','Weniger Kraft bei Fehlversuchen verschwenden'],
+ clearn:['Ich kann mit Aufregung umgehen','Auch ein Fehlversuch bringt mich weiter','Mein Training hat sich gelohnt','Ich weiß jetzt, woran ich arbeiten will','Wettkämpfe machen mir Spaß']
+};
+const BORG=['','sehr leicht','leicht','mittel','etwas anstrengend','anstrengend','schwer','schwer','sehr schwer','sehr schwer','maximal'];
 
 /* ===== Zeichnungen (SVG) ===== */
 const ICO = {
@@ -950,7 +966,7 @@ function attendance(kid){
 function stampCtx(kid){
   const es=S.entries[kid]||[];const g=goalsOf(kid);const gm=game(kid);const a=attendance(kid);
   const comps=es.filter(e=>e.type==='comp');const discs=new Set();comps.forEach(e=>(e.disc||[]).forEach(x=>discs.add(x)));
-  return{entries:es.length,learned:es.filter(e=>(e.learned||'').trim().length>2).length,vision:(g.vision||'').trim().length>5,
+  return{entries:es.length,learned:es.filter(e=>(e.learned||'').trim().length>2||(e.learnC||[]).length).length,vision:(g.vision||'').trim().length>5,
     goals:(g.goals||[]).length,goalsDone:(g.goals||[]).filter(x=>x.done).length,focus:(g.focus||[]).length,
     att:a.att,streak:a.best,phases:a.phases,techSafe:Object.values(techOf(kid).levels).filter(v=>v>=3).length,
     comps:comps.length,compDiscs:discs.size,friends:S.friends.filter(f=>f.status==='ok'&&(f.a===kid||f.b===kid)).length,
@@ -961,7 +977,10 @@ function stampDefs(kid){
   const gm=game(kid);const extra=Object.entries(gm.stamps).filter(([id])=>/^(m_|ch_)/.test(id)).map(([id,v])=>({id,n:v.n,k:v.k||'Trainerin',ico:v.ico||'star',p:v.p||1,d:v.d||'',manual:1}));
   return [...STAMPS,...extra];
 }
-const packsAvail=kid=>{const gm=game(kid);return Object.values(gm.stamps).reduce((a,s)=>a+(s.p||0),0)+(gm.bonus||0)-(gm.opened||0)};
+const PACK_COST=2,PACK_SIZE=2;
+const crystals=kid=>{const gm=game(kid);return Object.values(gm.stamps).reduce((a,s)=>a+(s.p||0),0)+(gm.bonus||0)*PACK_COST};
+const packsAvail=kid=>Math.max(0,Math.floor(crystals(kid)/PACK_COST)-(game(kid).opened||0));
+const crystalsLeft=kid=>{const c=crystals(kid)-(game(kid).opened||0)*PACK_COST;return c<0?0:c%PACK_COST};
 let syncing={};
 async function syncStamps(kid,announce){
   if(!S.canWrite||syncing[kid]||!S.state[kid]&&!S.entries[kid])return;
@@ -974,13 +993,12 @@ async function syncStamps(kid,announce){
 function drawCard(owned){
   let roll=Math.random()*100,r=1,acc=0;for(let i=4;i>=1;i--){acc+=RAR[i].w;if(roll<acc){r=i;break}}
   const pool=CARDS.filter(c=>c.r===r);let pick=pool[Math.floor(Math.random()*pool.length)];
-  if(owned[pick.id]){const alt=pool[Math.floor(Math.random()*pool.length)];if(!owned[alt.id])pick=alt}
   return pick;
 }
 async function openPack(kid){
   if(packsAvail(kid)<1)return [];
   const gm=game(kid);const cards={...gm.cards};const got=[];
-  for(let i=0;i<3;i++){const c=drawCard(cards);got.push({id:c.id,isNew:!cards[c.id]});cards[c.id]=(cards[c.id]||0)+1}
+  for(let i=0;i<PACK_SIZE;i++){const c=drawCard(cards);got.push({id:c.id,isNew:!cards[c.id]});cards[c.id]=(cards[c.id]||0)+1}
   await save(`kids/${kid}/state/game`,{...gm,cards,opened:(gm.opened||0)+1});
   return got;
 }
@@ -1002,14 +1020,14 @@ function seedDemo(db){
     ['2026-11-23','training',4,'Sticky Fingers, 20 Boulder in 20 min','Ich habe 17 Boulder geschafft','Sloper sind schwer','Beim Sloper den Arm lang lassen',''],
     ['2026-11-30','training',5,'Ohne Hände klettern, Flags, Drop knee','Drop knee am gelben Boulder!','Outside Flag fühlt sich komisch an','Bauchnabel über die Zehen','']];
   kids.forEach(([id],ki)=>{
-    L.forEach((e,i)=>{if((i+ki)%4===3)return;set(`kids/${id}/entries/e${i}`,{type:e[1],date:e[0],mood:Math.max(1,Math.min(5,e[2]-(ki%3===2?1:0))),energy:3+(i%3),did:e[3],good:e[4],hard:e[5],learned:e[6],boulders:10+i*2+ki,hardest:['4a','4b','4c','5a','5a+'][Math.min(4,i)],borg:4+(i%3),pain:ki===3&&i===4?['Finger']:[],at:Date.now()-(10-i)*1e8,
+    L.forEach((e,i)=>{if((i+ki)%4===3)return;set(`kids/${id}/entries/e${i}`,{type:e[1],date:e[0],mood:Math.max(1,Math.min(5,e[2]-(ki%3===2?1:0))),energy:3+(i%3),did:e[3],good:e[4],hard:e[5],learned:e[6],boulders:10+i*2+ki,hardest:(trainingOn(e[0])||{}).kind==='B'?['Fb 4','Fb 4+','Fb 5','Fb 5+','Fb 6A'][Math.min(4,i)]:['UIAA 5-','UIAA 5','UIAA 5+','UIAA 6-','UIAA 6'][Math.min(4,i)],goodC:[OPT.good[i%OPT.good.length]],hardC:[OPT.hard[(i+ki)%OPT.hard.length]],learnC:[OPT.learn[(i+ki)%OPT.learn.length]],borg:4+(i%3),pain:ki===3&&i===4?['Finger']:[],at:Date.now()-(10-i)*1e8,
       coach:i===1&&ki<3?{text:'Richtig gut beobachtet! Leise Füße sind dein Superpower.',at:Date.now()-5e7}:null})});
     set(`kids/${id}/state/goals`,{vision:ki===0?'Ich will bei den Kids Masters ins Finale und irgendwann am Fels eine 7a klettern.':ki===1?'Ich will die Speedroute unter 10 Sekunden schaffen.':'',why:ki===0?'Weil Klettern mir das Gefühl gibt, fliegen zu können.':'',
       goals:ki<3?[{id:'g1',txt:'Junior Jam Finale erreichen',disc:'B',kind:'Ergebnis',done:false},{id:'g2',txt:'Heelhook sicher können',disc:'B',kind:'Lernen',done:ki===0},{id:'g3',txt:'Vorstiegsschein machen',disc:'L',kind:'Lernen',done:false}]:[],
       self:{fuss:3+(ki%2),greif:3,eindreh:2+(ki%3),dyn:4-(ki%2),kraft:3,ausd:2+(ki%2),kopf:3-(ki%2),taktik:2},coachRate:ki<2?{fuss:4,greif:3,eindreh:3,dyn:3,kraft:3,ausd:2,kopf:4,taktik:2}:{},
       focus:ki<4?['taktik','ausd']:[],coachNote:ki===0?'Starke Füße! Jetzt üben wir Routen lesen, damit du im Wettkampf ruhig bleibst.':''});
     set(`kids/${id}/state/tech`,{levels:{fall:2+(ki%2),fuss1:ki%3===0?3:2,fuss2:1+(ki%2),greif:2,eindreh:1,sichern:2+(ki%2),speed1:1}});
-    const cards={};CARDS.filter((c,j)=>(j*3+ki)%5===0&&c.r<3).forEach(c=>cards[c.id]=1+((ki+c.id.length)%3===0?1:0));
+    const cards={};CARDS.filter((c,j)=>(j*3+ki)%7===0&&c.r<3).forEach(c=>cards[c.id]=1+((ki+c.id.length)%3===0?1:0));
     set(`kids/${id}/state/game`,{stamps:{},cards,opened:1,bonus:0,qwins:ki%2});
   });
   set('friends/lena__mats',{a:'lena',b:'mats',from:'lena',status:'ok',at:Date.now()});
@@ -1029,7 +1047,7 @@ function schedule(){cancelAnimationFrame(renderT);renderT=requestAnimationFrame(
 function toast(msg,icon='check'){const t=$('#toast');t.innerHTML=`<div class="toast" role="status">${ic(icon)} <span>${esc(msg)}</span></div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',3200)}
 function sheet(html){$('#sheet').innerHTML=html?`<div class="sheet" data-act="sheetbg"><div role="dialog" aria-modal="true"><button class="close" data-act="close" aria-label="Schließen">${ic('x')}</button>${html}</div></div>`:'';if(html){const f=$('#sheet [autofocus]');if(f)f.focus()}}
 ACT.close=()=>sheet('');ACT.sheetbg=(el,ev)=>{if(ev.target===el)sheet('')};
-function celebrate(list){if(!Array.isArray(list))list=[list];const one=list.length===1,st=list[0];const pk=list.reduce((a,s)=>a+(s.p||1),0);sheet(`<div style="text-align:center"><h2>${one?'Neuer Stempel!':list.length+' neue Stempel!'}</h2><div class="row" style="justify-content:center">${list.map((s,i)=>`<div class="pop" style="animation-delay:${i*.15}s">${stampSVG(s,true,one?170:96)}</div>`).join('')}</div>${one?`<p><b>${esc(st.n)}</b><br>${esc(st.d||'')}</p>`:`<p>${list.map(s=>esc(s.n)).join(' · ')}</p>`}<p class="muted">+${pk} Kartenpäckchen</p><button class="btn gold" data-act="go" data-arg="sammeln">${ic('gift')} Zu meinen Päckchen</button></div>`)}
+function celebrate(list){if(!Array.isArray(list))list=[list];const one=list.length===1,st=list[0];const pk=list.reduce((a,s)=>a+(s.p||1),0);sheet(`<div style="text-align:center"><h2>${one?'Neuer Stempel!':list.length+' neue Stempel!'}</h2><div class="row" style="justify-content:center">${list.map((s,i)=>`<div class="pop" style="animation-delay:${i*.15}s">${stampSVG(s,true,one?170:96)}</div>`).join('')}</div>${one?`<p><b>${esc(st.n)}</b><br>${esc(st.d||'')}</p>`:`<p>${list.map(s=>esc(s.n)).join(' · ')}</p>`}<p class="muted">+${pk} Kristalle für Kartenpäckchen</p><button class="btn gold" data-act="go" data-arg="sammeln">${ic('gift')} Zu meinen Päckchen</button></div>`)}
 
 const me=()=>S.me&&S.me.role==='kid'?S.me.id:null;
 const isCoach=()=>S.me&&S.me.role==='coach';
@@ -1142,7 +1160,7 @@ function viewBasis(){
    <div class="panel"><h3>${ic('target')} Mein Fokus</h3>${(g.focus||[]).length?(g.focus||[]).map(a=>{const ax=AXES.find(x=>x.id===a);const tp=TECH.find(t=>t.id===(AXIS_TIPS[a]||[])[0]);return `<div style="margin-bottom:10px"><b>${ax?ax.n:a}</b>${tp?`<br><span class="small">Übung: ${esc(tp.drills[0])}</span>`:''}</div>`}).join(''):`<p>Wähle 2 Dinge, die du besser machen willst.</p><button class="btn sm" data-act="go" data-arg="ziele">Fokus wählen</button>`}
      ${g.vision?`<p class="small muted" style="margin-top:8px">Mein Gipfel: „${esc(g.vision)}“</p>`:''}</div>
    <div class="panel stampbook"><h3>${ic('star')} Stempelheft</h3><p><b>${earned.length}</b> von ${defs.length} Stempeln</p><div class="row">${earned.slice(-3).map(s=>stampSVG(s,true,64)).join('')||'<span class="muted">Noch keine. Schreib deinen ersten Eintrag!</span>'}</div>
-     ${packs>0?`<button class="btn gold" style="margin-top:12px" data-act="openPackUI">${ic('gift')} ${packs} ${packs===1?'Päckchen':'Päckchen'} öffnen!</button>`:'<p class="small muted" style="margin-top:10px">Jeder Stempel bringt ein Kartenpäckchen.</p>'}</div>
+     ${packs>0?`<button class="btn gold" style="margin-top:12px" data-act="openPackUI">${ic('gift')} ${packs} ${packs===1?'Päckchen':'Päckchen'} öffnen!</button>`:`<p class="small muted" style="margin-top:10px">Stempel bringen Kristalle. Für 2 Kristalle gibt es ein Kartenpäckchen (${crystalsLeft(id)} von 2).</p>`}</div>
    <div class="panel"><h3>${ic('bolt')} Challenge</h3>${chs.length?chs.map(([cid,c])=>`<div style="margin-bottom:10px"><b>${esc(c.title)}</b><br><span class="small">${esc(c.desc)}</span><br><span class="small muted">bis ${fmt(c.to)}</span> ${(c.done||{})[id]?'<span class="chip easy">geschafft</span>':'<span class="chip">offen</span>'}</div>`).join(''):'<p class="muted">Gerade keine Challenge. Deine Trainerin denkt sich bestimmt bald eine aus!</p>'}</div>
    <div class="panel"><h3>${ic('rope')} Post für dich</h3>${notes.map(e=>`<div class="coachnote">${avatar('monkey','#ffc93c',36)}<div><b>Trainerin</b> zu ${fmt(e.date)}:<br>${esc(e.coach.text)}</div></div>`).join('')}
      ${reqs.map(f=>`<p>${kidAv(f.from,28)} <b>${esc(kidName(f.from))}</b> möchte mit dir befreundet sein. <button class="btn sm" data-act="friendOk" data-arg="${esc(f.id)}">Annehmen</button></p>`).join('')}
@@ -1161,14 +1179,16 @@ function techSheet(tid){const t=TECH.find(x=>x.id===tid);if(!t)return;const lv=m
   <h3 style="margin-top:14px">Wann üben wir das?</h3><p>${WEEKS.filter(w=>w.tech===t.name||(t.name.startsWith(w.tech)&&w.tech)).map(w=>'Woche ab '+fmtS(w.start)).join(' · ')||'Immer wieder zwischendurch.'}</p>`)}
 
 /* ---------- Tagebuch ---------- */
+function chipList(arr){return (arr||[]).length?`<div class="row" style="gap:6px;margin:2px 0">${arr.map(x=>`<span class="chip wrap">${esc(x)}</span>`).join('')}</div>`:''}
 function entryHTML(e,kid,coachMode){
   const typ={training:'Training',comp:'Wettkampf',free:'Frei'}[e.type]||'Eintrag';
-  const t=trainingOn(e.date);const fields=e.type==='comp'?[['Platz',e.place?`${e.place}${e.of?' von '+e.of:''}`:''],['Das hat gut geklappt',e.good],['Nächstes Mal mache ich anders',e.change],['Das habe ich über mich gelernt',e.learned]]
-    :[['Was wir gemacht haben',e.did],['Das lief richtig gut',e.good],['Das war schwierig',e.hard],['Das nehme ich mit',e.learned]];
+  const t=trainingOn(e.date);
+  const fields=e.type==='comp'?[['Platz',e.place?`${e.place}${e.of?' von '+e.of:''}${e.wertung?' · Wertung '+e.wertung:''}${e.ak?' · '+e.ak:''}`:(e.wertung?'Wertung '+e.wertung:''),null],['Das hat gut geklappt',e.good,e.goodC],['Das mache ich nächstes Mal anders',e.change,e.changeC],['Was ich daraus gelernt habe',e.learned,e.learnC]]
+    :[['Was wir gemacht haben',e.did,e.didC],['Das lief gut',e.good,e.goodC],['Schwierig oder nächstes Mal besser',e.hard,e.hardC],['Was ich daraus gelernt habe',e.learned,e.learnC]];
   return `<article class="entry"><div>${moodFace(e.mood||3,52)}</div><div>
   <div class="meta"><b>${fmtL(e.date)}</b><span class="chip">${typ}</span>${t&&e.type==='training'?`<span class="chip ${t.kind}">${t.kind==='B'?'Bouldern':'Seil & Speed'}</span>`:''}${e.type==='comp'?(e.disc||[]).map(d=>`<span class="chip ${d}">${DISC[d].n}</span>`).join(''):''}${e.compName?`<b>${esc(e.compName)}</b>`:''}</div>
-  <dl>${fields.filter(f=>f[1]).map(f=>`<div><dt>${f[0]}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>
-  <div class="row small muted" style="margin-top:6px">${e.boulders?`<span>${e.boulders} Boulder/Routen</span>`:''}${e.hardest?`<span>Schwerste: ${esc(e.hardest)}</span>`:''}${e.borg?`<span>Anstrengung ${e.borg}/10</span>`:''}${e.nerv?`<span>Nervosität ${e.nerv}/5</span>`:''}</div>
+  <dl>${fields.filter(f=>f[1]||(f[2]||[]).length).map(f=>`<div><dt>${f[0]}</dt><dd>${chipList(f[2])}${f[1]?esc(f[1]):''}</dd></div>`).join('')}</dl>
+  <div class="row small muted" style="margin-top:6px">${e.boulders?`<span>${e.boulders} Boulder/Routen geschafft</span>`:''}${e.hardest?`<span>Schwerste: ${esc(e.hardest)}</span>`:''}${e.borg?`<span>Training insgesamt: ${e.borg}/10 (${BORG[e.borg]})</span>`:''}${e.nerv?`<span>Nervosität ${e.nerv}/5</span>`:''}</div>
   ${(e.pain||[]).length?`<p class="flag">${ic('heart',16)} Schmerzen: ${esc(e.pain.join(', '))}</p>`:''}
   ${e.coach&&e.coach.text?`<div class="coachnote">${avatar('monkey','#ffc93c',36)}<div><b>Trainerin:</b> ${esc(e.coach.text)}</div></div>`:''}
   <div class="row" style="margin-top:10px">${coachMode?`<button class="btn sm" data-act="comment" data-arg="${esc(kid)}|${esc(e.id)}">${ic('pen',16)} ${e.coach&&e.coach.text?'Kommentar ändern':'Kommentieren'}</button>`:`<button class="btn sm ghost" data-act="editEntry" data-arg="${esc(e.id)}">${ic('pen',16)} Bearbeiten</button><button class="btn sm ghost" data-act="delEntry" data-arg="${esc(e.id)}">${ic('x',16)} Löschen</button>`}</div>
@@ -1179,44 +1199,58 @@ function viewTagebuch(){
   return hero('Mein Tagebuch','Was du aufschreibst, sehen nur du und deine Trainerin.',1)+`<div class="wrap page">
   <div class="spread" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Filter">${[['alle','Alle'],['training','Training'],['comp','Wettkampf'],['free','Frei']].map(([k,n])=>`<button data-act="tagF" data-arg="${k}" aria-pressed="${f===k}">${n}</button>`).join('')}</div>
   <div class="row"><button class="btn" data-act="newEntry">${ic('plus')} Training</button><button class="btn ghost" data-act="newComp">${ic('medal')} Wettkampf</button><button class="btn ghost" data-act="newFree">${ic('pen')} Frei</button></div></div>
-  <div class="grid">${es.length?es.map(e=>entryHTML(e,id)).join(''):`<div class="empty">Noch keine Einträge. Nach jedem Training ein paar Sätze, und dein Stempelheft füllt sich!</div>`}</div></div>`;
+  <div class="grid">${es.length?es.map(e=>entryHTML(e,id)).join(''):`<div class="empty">Noch keine Einträge. Nach dem Training reichen ein paar Klicks.</div>`}</div></div>`;
 }
 ACT.tagF=el=>{S.tagFilter=el.dataset.arg;render()};
 let draft=null;
+function techOpts(date){const t=trainingOn(date);const tc=t&&TECH.find(x=>x.name===t.tech||(t.tech&&x.name.startsWith(t.tech)));return tc?tc.core.slice(0,3).map(c=>'Technik: '+c):[]}
+function didOpts(date){const t=trainingOn(date);if(!t)return [];return t.content.split(/[·,]/).map(x=>x.replace(/^\s*(Speed|Seil):\s*/,'').trim()).filter(Boolean).concat(t.tech?['Technik der Woche: '+t.tech]:[])}
+function optsFor(k){const d=draft.date;if(k==='did')return didOpts(d);if(k==='good')return [...techOpts(d),...OPT.good];if(k==='hard')return OPT.hard;if(k==='learn')return OPT.learn;if(k==='cgood')return OPT.cgood;if(k==='cchange')return OPT.cchange;if(k==='clearn')return OPT.clearn;return []}
+const CHIPKEY={did:'didC',good:'goodC',hard:'hardC',learn:'learnC',cgood:'goodC',cchange:'changeC',clearn:'learnC'};
+function chipsField(k,label,hint,txtId,txtVal){const opts=optsFor(k);const sel=draft[CHIPKEY[k]]||[];
+  return `<div class="field"><span>${label}</span>${hint?`<small class="muted">${hint}</small>`:''}<div class="seg">${opts.map((o,i)=>`<button type="button" data-act="chip" data-arg="${k}|${i}" aria-pressed="${sel.includes(o)}">${esc(o)}</button>`).join('')}</div>
+  <textarea id="${txtId}" rows="2" style="min-height:52px" placeholder="Eigene Worte (freiwillig)">${esc(txtVal||'')}</textarea></div>`}
+function gradeSelect(kind,val){const opt=(arr,pre)=>arr.map(g=>{const v=pre+g;return `<option value="${esc(v)}" ${val===v?'selected':''}>${esc(g)}</option>`}).join('');
+  const route=`<optgroup label="Route (UIAA)">${opt(GRADES_UIAA,'UIAA ')}</optgroup>`,boulder=`<optgroup label="Boulder (Fb)">${opt(GRADES_FB,'Fb ')}</optgroup><optgroup label="Boulder nach Hallenfarbe">${opt(HALL_COLORS,'Farbe ')}</optgroup>`;
+  return `<select id="en-hardest"><option value="">weiß nicht</option>${kind==='B'?boulder:kind==='L'?route:route+boulder}</select>`}
 function entrySheet(){
+  const box=document.querySelector('#sheet .sheet>div');const sc=box?box.scrollTop:0;
   const e=draft;const recent=TRAININGS.filter(t=>t.d<=TODAY()&&daysBetween(t.d,TODAY())<=28).reverse();
-  const t=trainingOn(e.date);const isC=e.type==='comp',isF=e.type==='free';
-  const comps=allComps();
-  sheet(`<h2>${isC?'Wettkampf-Eintrag':isF?'Freier Eintrag':'Training-Eintrag'}</h2><form data-form="entry">
+  const t=trainingOn(e.date);const isC=e.type==='comp',isF=e.type==='free';const comps=allComps();
+  sheet(`<h2>${isC?'Wettkampf-Eintrag':isF?'Freier Eintrag':'Training-Eintrag'}</h2><p class="small muted" style="margin-top:-4px">Tippe an, was passt. Mehrere Antworten sind möglich, eigene Worte sind freiwillig.</p><form data-form="entry">
   ${isC?`<label class="field"><span>Welcher Wettkampf?</span><select id="en-comp"><option value="">Anderer Wettkampf</option>${comps.map(c=>`<option value="${esc(c.id)}" ${e.compId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
    <label class="field"><span>Name (falls anderer)</span><input id="en-cname" type="text" value="${esc(e.compName||'')}"></label>
    <label class="field"><span>Datum</span><input id="en-date" type="date" value="${esc(e.date)}"></label>
    <div class="field"><span>Disziplin</span><div class="seg">${Object.entries(DISC).map(([k,d])=>`<button type="button" data-act="toggleDisc" data-arg="${k}" aria-pressed="${(e.disc||[]).includes(k)}">${d.n}</button>`).join('')}</div></div>
-   <div class="grid g2"><label class="field"><span>Mein Platz</span><input id="en-place" type="number" min="1" inputmode="numeric" value="${esc(e.place||'')}"></label><label class="field"><span>Von wie vielen?</span><input id="en-of" type="number" min="1" inputmode="numeric" value="${esc(e.of||'')}"></label></div>`
+   <div class="grid g2"><div class="field"><span>Wertung</span><div class="seg">${['Mädchen und Jungen getrennt','gemischt'].map(w=>`<button type="button" data-act="wertung" data-arg="${w}" aria-pressed="${e.wertung===w}">${w}</button>`).join('')}</div></div>
+   <label class="field"><span>Altersklasse</span><select id="en-ak"><option value="">–</option>${['U9','U11','U13','U15','U17'].map(a=>`<option ${e.ak===a?'selected':''}>${a}</option>`).join('')}</select></label></div>
+   <div class="grid g2"><label class="field"><span>Mein Platz in meiner Wertung</span><input id="en-place" type="number" min="1" inputmode="numeric" value="${esc(e.place||'')}"></label><label class="field"><span>Teilnehmende in meiner Wertung</span><input id="en-of" type="number" min="1" inputmode="numeric" value="${esc(e.of||'')}"></label></div>`
   :isF?`<label class="field"><span>Datum</span><input id="en-date" type="date" value="${esc(e.date)}"></label>`
-  :`<label class="field"><span>Welches Training?</span><select id="en-date">${recent.map(r=>`<option value="${r.d}" ${r.d===e.date?'selected':''}>${fmt(r.d)} · ${r.label}</option>`).join('')}</select></label>
-   ${t?`<div class="panel blue small" style="margin-bottom:14px"><b>Im Plan:</b> ${esc(t.content)}${t.tech?`<br><b>Technik:</b> ${esc(t.tech)}`:''}</div>`:''}`}
-  <div class="field"><span>Wie war's?</span><div class="moods">${[1,2,3,4,5].map(n=>`<button type="button" data-act="mood" data-arg="${n}" aria-pressed="${e.mood===n}">${moodFace(n,44)}${MOODN[n-1]}</button>`).join('')}</div></div>
-  ${isC?`<label class="field"><span>Wie nervös war ich? (${e.nerv||3}/5)</span><input id="en-nerv" type="range" min="1" max="5" value="${e.nerv||3}"></label>
-   <label class="field"><span>Was hat gut geklappt?</span><textarea id="en-good">${esc(e.good||'')}</textarea></label>
-   <label class="field"><span>Was mache ich nächstes Mal anders?</span><textarea id="en-change">${esc(e.change||'')}</textarea></label>
-   <label class="field"><span>Was habe ich über mich gelernt?</span><textarea id="en-learned">${esc(e.learned||'')}</textarea></label>`
-  :`${isF?'':`<label class="field"><span>Was haben wir gemacht?</span><textarea id="en-did">${esc(e.did||'')}</textarea></label>`}
-   <label class="field"><span>Das lief richtig gut</span><textarea id="en-good">${esc(e.good||'')}</textarea></label>
-   <label class="field"><span>Das war schwierig</span><textarea id="en-hard">${esc(e.hard||'')}</textarea></label>
-   <label class="field"><span>Das nehme ich mit (gelernt)</span><textarea id="en-learned">${esc(e.learned||'')}</textarea></label>
-   <div class="grid g2"><label class="field"><span>Boulder/Routen geschafft</span><input id="en-boulders" type="number" min="0" inputmode="numeric" value="${esc(e.boulders||'')}"></label><label class="field"><span>Schwierigste (Grad/Farbe)</span><input id="en-hardest" type="text" value="${esc(e.hardest||'')}"></label></div>
-   <label class="field"><span>Wie anstrengend? (${e.borg||5}/10: ${['','sehr leicht','leicht','mittel','etwas anstrengend','anstrengend','schwer','schwer','sehr schwer','sehr schwer','maximal'][e.borg||5]})</span><input id="en-borg" type="range" min="1" max="10" value="${e.borg||5}"></label>`}
+  :`<label class="field"><span>Welches Training?</span><select id="en-date">${recent.map(r=>`<option value="${r.d}" ${r.d===e.date?'selected':''}>${fmt(r.d)} · ${r.label}</option>`).join('')}</select></label>`}
+  <div class="field"><span>Wie ging es dir ${isC?'beim Wettkampf':'heute'}?</span><div class="moods">${[1,2,3,4,5].map(n=>`<button type="button" data-act="mood" data-arg="${n}" aria-pressed="${e.mood===n}">${moodFace(n,44)}${MOODN[n-1]}</button>`).join('')}</div></div>
+  ${isC?`<label class="field"><span>Wie aufgeregt warst du vorher? (${e.nerv||3}/5)</span><input id="en-nerv" type="range" min="1" max="5" value="${e.nerv||3}"></label>
+   ${chipsField('cgood','Was hat gut geklappt?','','en-good',e.good)}
+   ${chipsField('cchange','Was mache ich nächstes Mal anders?','Das ist kein Fehler, sondern dein nächster Trainingsschritt.','en-change',e.change)}
+   ${chipsField('clearn','Was habe ich daraus gelernt?','','en-learned',e.learned)}`
+  :`${isF?'':chipsField('did','Was haben wir gemacht?','Aus dem Trainingsplan für diesen Tag.','en-did',e.did)}
+   ${chipsField('good','Was lief gut?','','en-good',e.good)}
+   ${chipsField('hard','Was war schwierig oder kann ich nächstes Mal besser machen?','Schwierige Stellen zeigen dir, woran du als Nächstes arbeitest.','en-hard',e.hard)}
+   ${chipsField('learn','Was habe ich daraus gelernt?','','en-learned',e.learned)}
+   <div class="grid g2"><label class="field"><span>Wie viele Boulder oder Routen hast du geschafft?</span><input id="en-boulders" type="number" min="0" inputmode="numeric" value="${esc(e.boulders||'')}"></label><label class="field"><span>${t&&t.kind==='B'?'Schwerster geschaffter Boulder':t&&t.kind==='L'?'Schwerste geschaffte Route':'Schwerste geschaffte Route oder Boulder'}</span>${gradeSelect(isF?'':t&&t.kind,e.hardest)}</label></div>
+   <label class="field"><span>Wie anstrengend war das ganze Training für dich? (${e.borg||5}/10: ${BORG[e.borg||5]})</span><input id="en-borg" type="range" min="1" max="10" value="${e.borg||5}"></label>`}
   <div class="field"><span>Tut irgendwas weh?</span><div class="seg">${['Finger','Schulter','Ellbogen','Haut','Knie','Fuß'].map(p=>`<button type="button" data-act="pain" data-arg="${p}" aria-pressed="${(e.pain||[]).includes(p)}">${p}</button>`).join('')}</div></div>
   ${(e.pain||[]).includes('Finger')?`<div class="warnbox" style="margin-bottom:14px">${ic('heart')} <span>Finger tun weh? Sag es sofort deiner Trainerin! Dann gibt es eine Woche Kletterpause, damit deine Wachstumsfugen heilen.</span></div>`:(e.pain||[]).length?`<div class="warnbox" style="margin-bottom:14px">${ic('heart')} <span>Sag deiner Trainerin Bescheid, wenn etwas wehtut.</span></div>`:''}
   <button class="btn" type="submit">${ic('check')} Speichern</button></form>`);
+  const nb=document.querySelector('#sheet .sheet>div');if(nb&&sc)nb.scrollTop=sc;
 }
 function readDraft(){const v=id=>{const x=document.getElementById(id);return x?x.value:undefined};
-  ['date','did','good','hard','learned','change','hardest'].forEach(k=>{const x=v('en-'+k);if(x!==undefined)draft[k]=x});
+  ['date','did','good','hard','learned','change','hardest','ak'].forEach(k=>{const x=v('en-'+k);if(x!==undefined)draft[k]=x});
   ['boulders','borg','place','of','nerv'].forEach(k=>{const x=v('en-'+k);if(x!==undefined)draft[k]=x===''?'':Number(x)});
-  const c=v('en-comp');if(c!==undefined){draft.compId=c;const cc=allComps().find(x=>x.id===c);draft.compName=cc?cc.name:v('en-cname');if(cc&&!(draft.disc||[]).length)draft.disc=[...cc.disc]}}
-ACT.newEntry=el=>{const lt=lastTraining();draft={type:'training',date:(el&&el.dataset.arg)||(lt?lt.d:TODAY()),mood:4,borg:5,pain:[]};const t=trainingOn(draft.date);if(t)draft.did=t.content;entrySheet()};
-ACT.newComp=()=>{draft={type:'comp',date:TODAY(),mood:4,nerv:3,disc:[],pain:[]};entrySheet()};
+  const c=v('en-comp');if(c!==undefined){draft.compId=c;const cc=allComps().find(x=>x.id===c);draft.compName=cc?cc.name:v('en-cname');if(cc&&!(draft.disc||[]).length)draft.disc=[...cc.disc];if(cc&&cc.wertung&&!draft.wertung)draft.wertung=cc.wertung}}
+ACT.chip=el=>{const [k,i]=el.dataset.arg.split('|');const o=optsFor(k)[Number(i)];const key=CHIPKEY[k];const cur=draft[key]||[];draft[key]=cur.includes(o)?cur.filter(x=>x!==o):[...cur,o];el.setAttribute('aria-pressed',draft[key].includes(o))};
+ACT.wertung=el=>{readDraft();draft.wertung=draft.wertung===el.dataset.arg?'':el.dataset.arg;entrySheet()};
+ACT.newEntry=el=>{const lt=lastTraining();draft={type:'training',date:(el&&el.dataset.arg)||(lt?lt.d:TODAY()),mood:4,borg:5,pain:[],didC:[]};draft.didC=didOpts(draft.date);entrySheet()};
+ACT.newComp=()=>{draft={type:'comp',date:TODAY(),mood:4,nerv:3,disc:[],pain:[],ak:(S.kids[me()]||{}).ak||''};entrySheet()};
 ACT.newFree=()=>{draft={type:'free',date:TODAY(),mood:4,pain:[]};entrySheet()};
 ACT.editEntry=el=>{const e=(S.entries[me()]||[]).find(x=>x.id===el.dataset.arg);if(!e)return;draft=clone(e);entrySheet()};
 ACT.delEntry=el=>sheet(`<h2>Eintrag löschen?</h2><p>Der Eintrag ist dann weg.</p><div class="row"><button class="btn red" data-act="delEntryOk" data-arg="${esc(el.dataset.arg)}">Löschen</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`);
@@ -1225,8 +1259,8 @@ ACT.mood=el=>{readDraft();draft.mood=Number(el.dataset.arg);entrySheet()};
 ACT.pain=el=>{readDraft();const p=el.dataset.arg;draft.pain=(draft.pain||[]).includes(p)?draft.pain.filter(x=>x!==p):[...(draft.pain||[]),p];entrySheet()};
 ACT.toggleDisc=el=>{readDraft();const p=el.dataset.arg;draft.disc=(draft.disc||[]).includes(p)?draft.disc.filter(x=>x!==p):[...(draft.disc||[]),p];entrySheet()};
 document.addEventListener('input',e=>{const t=e.target;if(t.type==='range'&&/^en-/.test(t.id)){const lab=t.closest('label').querySelector('span');const v=Number(t.value);
-  if(t.id==='en-borg')lab.textContent=`Wie anstrengend? (${v}/10: ${['','sehr leicht','leicht','mittel','etwas anstrengend','anstrengend','schwer','schwer','sehr schwer','sehr schwer','maximal'][v]})`;if(t.id==='en-nerv')lab.textContent=`Wie nervös war ich? (${v}/5)`}});
-document.addEventListener('change',e=>{if(e.target.id==='en-date'&&draft&&draft.type==='training'){readDraft();const t=trainingOn(draft.date);if(t)draft.did=t.content;entrySheet()}});
+  if(t.id==='en-borg')lab.textContent=`Wie anstrengend war das ganze Training für dich? (${v}/10: ${BORG[v]})`;if(t.id==='en-nerv')lab.textContent=`Wie aufgeregt warst du vorher? (${v}/5)`}});
+document.addEventListener('change',e=>{if(e.target.id==='en-date'&&draft&&draft.type==='training'){readDraft();draft.didC=didOpts(draft.date);draft.goodC=(draft.goodC||[]).filter(x=>!x.startsWith('Technik: '));entrySheet()}});
 FORMS.entry=async()=>{readDraft();const id=me();const eid=draft.id||uid();const d={...draft};delete d.id;d.at=d.at||Date.now();d.upd=Date.now();
   if(d.type==='comp'&&!d.compName)return toast('Wie heißt der Wettkampf?','x');
   sheet('');await save(`kids/${id}/entries/${eid}`,d);toast(draft.id?'Gespeichert!':'Eingetragen! Super gemacht.');draft=null;setTimeout(()=>syncStamps(id,true),500)};
@@ -1306,7 +1340,7 @@ ACT.calF=el=>{const k=el.dataset.arg;S.calFilter[k]=S.calFilter[k]?0:1;render()}
 ACT.calDay=el=>{const s=el.dataset.arg;const ev=calEvents(s);const t=trainingOn(s);const ss=S.sessions[s];
   sheet(`<h2>${fmtL(s)}</h2>${ev.length?'':'<p class="muted">Kein Training an diesem Tag.</p>'}
   ${t?`<div class="panel" style="margin-bottom:12px"><h3><span class="unit" style="background:${t.kind==='B'?'var(--boulder)':'var(--lead)'}">${t.kind==='B'?'Mo':'Mi'}</span> ${t.label} · 16:30–19:00</h3>${t.phase&&phaseOf(t.phase)?`<p><span class="chip">${phaseOf(t.phase).camp}: ${phaseOf(t.phase).name}</span> ${typeChip(t.type)}</p>`:''}<p>${esc(t.content)}</p>${t.tech?`<p><b>Technik:</b> ${esc(t.tech)}</p>`:''}${ss?`<p>${ss.status==='cancel'?'<b>Ausgefallen</b>':'<span class="chip easy">gemacht</span>'}</p>${ss.kids?`<div class="coachnote">${avatar('monkey','#ffc93c',32)}<div>${esc(ss.kids)}</div></div>`:''}`:''}</div>`:''}
-  ${ev.filter(e=>e.comp).map(e=>{const c=e.comp;return `<div class="panel" style="margin-bottom:12px"><h3>${ic('medal')} ${esc(c.name)}</h3><p>${c.tentative?'Termin noch offen: voraussichtlich Woche ab '+fmtS(c.start):fmtL(c.start)+(c.end!==c.start?' – '+fmtL(c.end):'')}</p><div class="row">${(c.disc||[]).map(d=>`<span class="chip ${d}">${DISC[d].n}</span>`).join('')}<span class="chip">${esc(c.rank||'')}</span></div>${c.place?`<p style="margin-top:8px"><b>Ort:</b> ${esc(c.place)}</p>`:''}${c.note?`<p>${esc(c.note)}</p>`:''}</div>`}).join('')}
+  ${ev.filter(e=>e.comp).map(e=>{const c=e.comp;return `<div class="panel" style="margin-bottom:12px"><h3>${ic('medal')} ${esc(c.name)}</h3><p>${c.tentative?'Termin noch offen: voraussichtlich Woche ab '+fmtS(c.start):fmtL(c.start)+(c.end!==c.start?' – '+fmtL(c.end):'')}</p><div class="row">${(c.disc||[]).map(d=>`<span class="chip ${d}">${DISC[d].n}</span>`).join('')}<span class="chip">${esc(c.rank||'')}</span></div>${c.place?`<p style="margin-top:8px"><b>Ort:</b> ${esc(c.place)}</p>`:''}${c.wertung?`<p><b>Wertung:</b> ${esc(c.wertung)}</p>`:''}${c.note?`<p>${esc(c.note)}</p>`:''}</div>`}).join('')}
   ${ev.filter(e=>e.c==='F'||e.c==='X').map(e=>`<p><b>${esc(e.txt)}</b>${e.c==='F'?' · kein Training':''}</p>`).join('')}`)};
 
 /* ---------- Ziele ---------- */
@@ -1348,7 +1382,7 @@ function viewSammeln(){
   const tabs=[['karten','Karten','cards'],['stempel','Stempelheft','star'],['freunde','Freunde & Tauschen','rope'],['quartett','Quartett','bolt']];
   let body='';
   if(tab==='karten'){const uniq=Object.values(gm.cards).filter(n=>n>0).length;
-    body=`<div class="grid g2" style="align-items:center;margin-bottom:18px"><div class="panel stampbook"><h3>${ic('gift')} Kartenpäckchen</h3><p>Für jeden Stempel bekommst du Päckchen mit 3 Gipfelkarten. Seltene Karten haben einen silbernen, epische einen lila und legendäre einen goldenen Rahmen.</p>
+    body=`<div class="grid g2" style="align-items:center;margin-bottom:18px"><div class="panel stampbook"><h3>${ic('gift')} Kartenpäckchen</h3><p>Stempel bringen Kristalle. Für 2 Kristalle gibt es ein Päckchen mit 2 Gipfelkarten (du hast ${crystalsLeft(id)} von 2 für das nächste). Seltene Karten haben einen silbernen, epische einen lila und legendäre einen goldenen Rahmen.</p>
      ${packs>0?`<button class="btn gold" data-act="openPackUI">${ic('gift')} ${packs} Päckchen öffnen</button>`:'<p class="muted">Gerade kein Päckchen. Sammle Stempel!</p>'}</div>
      <div class="panel"><h3>${ic('cards')} Mein Album</h3><p><b>${uniq}</b> von ${CARDS.length} Karten</p><div class="bar"><i style="width:${uniq/CARDS.length*100}%;background:var(--gold)"></i></div><p class="small muted" style="margin-top:8px">Doppelte Karten kannst du mit Freunden tauschen.</p></div></div>
      <div class="cards">${CARDS.map(c=>gm.cards[c.id]?cardHTML(c,{count:gm.cards[c.id]}):cardHTML(c,{locked:1})).join('')}</div>`}
@@ -1359,7 +1393,7 @@ function viewSammeln(){
   return hero('Sammeln','Stempel verdienen, Päckchen öffnen, Karten tauschen.',1)+`<div class="wrap page"><div class="tabs" role="tablist">${tabs.map(([k,n,i])=>`<button data-act="samTab" data-arg="${k}" aria-pressed="${tab===k}">${ic(i,18)} ${n}</button>`).join('')}</div>${body}</div>`;
 }
 ACT.samTab=el=>{S.samTab=el.dataset.arg;if(S.route!=='sammeln')go('sammeln');else render()};
-ACT.stampInfo=el=>{const id=me()||S.tkid;const d=stampDefs(id).find(x=>x.id===el.dataset.arg);const on=game(id).stamps[d.id];sheet(`<div style="text-align:center">${stampSVG(d,!!on,170)}<h2>${esc(d.n)}</h2><p>${esc(d.d||'Von deiner Trainerin vergeben.')}</p><p class="muted">${on?'Bekommen am '+new Date(on.at).toLocaleDateString('de-DE'):'Noch nicht geschafft'} · ${d.p||1} Päckchen</p></div>`)};
+ACT.stampInfo=el=>{const id=me()||S.tkid;const d=stampDefs(id).find(x=>x.id===el.dataset.arg);const on=game(id).stamps[d.id];sheet(`<div style="text-align:center">${stampSVG(d,!!on,170)}<h2>${esc(d.n)}</h2><p>${esc(d.d||'Von deiner Trainerin vergeben.')}</p><p class="muted">${on?'Bekommen am '+new Date(on.at).toLocaleDateString('de-DE'):'Noch nicht geschafft'} · ${d.p||1} ${(d.p||1)===1?'Kristall':'Kristalle'}</p></div>`)};
 ACT.card=el=>{const c=CARDS.find(x=>x.id===el.dataset.card);const owner=me()||S.tkid;const n=owner?game(owner).cards[c.id]||0:0;
   sheet(`<div class="card big" data-r="${c.r}" style="--tc:${TYPES[c.t].c}">${cardHTML(c,{count:n}).replace(/^<button[^>]*>/,'').replace(/<\/button>$/,'')}</div><p style="margin-top:14px"><b>Wusstest du?</b> ${esc(c.f)}</p><p class="small muted">Spezialzug „${esc(c.m)}“ · ${RAR[c.r].n} · ${n?'Du hast '+n+'×':'Noch nicht in deinem Album'}</p>`)};
 ACT.openPackUI=()=>sheet(`<div style="text-align:center"><h2>Kartenpäckchen</h2><p>Tippe auf das Päckchen!</p><button class="pack" data-act="doOpen" aria-label="Päckchen öffnen">Gipfel-<br>karten<svg width="60" height="60" viewBox="20 20 160 150">${drawMonkey(['#8a5a3b','#f2d2b0'])}</svg></button><p class="muted" style="margin-top:12px">Noch ${packsAvail(me())} übrig</p></div>`);
@@ -1451,7 +1485,10 @@ function kidDetail(id){const k=S.kids[id];const t=S.tkidTab;const g=goalsOf(id);
   if(t==='technik')b=`<div class="panel"><p class="small muted">Der Stand ist für ${esc(k.name)} im Technik-Lexikon sichtbar. „Sitzt sicher“ bringt Stempel.</p><div class="scroll"><table><thead><tr><th>Thema</th><th>Stand</th></tr></thead><tbody>${TECH.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td><div class="seg">${TECH_LEVELS.map((n,i)=>`<button data-act="tlvl" data-arg="${x.id}|${i}" aria-pressed="${(lv[x.id]||0)===i}">${n}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div></div>`;
   if(t==='stempel'){const defs=stampDefs(id);b=`<div class="grid g2"><div class="panel"><h3>${ic('star')} Trainer-Stempel vergeben</h3><div class="stamps">${COACH_STAMPS.map(s=>`<button class="stampc" data-act="giveStamp" data-arg="${s.id}">${stampSVG({...s,k:'Trainerin'},true,80)}<b>${esc(s.n)}</b></button>`).join('')}</div>
     <button class="btn gold" style="margin-top:12px" data-act="giveBonus">${ic('gift')} Extra-Päckchen schenken</button></div>
-    <div class="panel"><h3>Stand</h3><p>${defs.filter(d=>gm.stamps[d.id]).length} Stempel · ${Object.values(gm.cards).filter(n=>n>0).length}/${CARDS.length} Karten · ${packsAvail(id)} Päckchen offen · ${gm.qwins||0} Quartett-Siege</p><div class="row">${defs.filter(d=>gm.stamps[d.id]).map(d=>stampSVG(d,true,56)).join('')}</div></div></div>`}
+    <div class="panel"><h3>Stand</h3><p>${defs.filter(d=>gm.stamps[d.id]).length} Stempel · ${Object.values(gm.cards).filter(n=>n>0).length}/${CARDS.length} Karten · ${packsAvail(id)} Päckchen offen · ${gm.qwins||0} Quartett-Siege</p>
+    <h4 style="margin-top:12px">Vergebene Stempel</h4><p class="small muted">Aus Versehen vergeben? Trainer- und Challenge-Stempel kannst du hier zurücknehmen. Automatische Stempel (z. B. für Einträge) kommen wieder, solange die Bedingung erfüllt ist.</p>
+    <ul class="list">${defs.filter(d=>gm.stamps[d.id]).sort((a,b)=>gm.stamps[b.id].at-gm.stamps[a.id].at).map(d=>`<li style="align-items:center">${stampSVG(d,true,44)}<div style="flex:1"><b>${esc(d.n)}</b><br><span class="small muted">${new Date(gm.stamps[d.id].at).toLocaleDateString('de-DE')} · ${esc(d.k)}</span></div>${/^(m_|ch_)/.test(d.id)?`<button class="btn sm ghost" data-act="takeStamp" data-arg="${esc(d.id)}">${ic('x',14)} Zurücknehmen</button>`:''}</li>`).join('')||'<li class="muted">Noch keine.</li>'}</ul>
+    ${gm.bonus?`<p style="margin-top:10px">${gm.bonus} Extra-Päckchen verschenkt <button class="btn sm ghost" data-act="takeBonus">${ic('x',14)} Eins zurücknehmen</button></p>`:''}</div></div>`}
   if(t==='profil')b=kidForm(id);
   return `<div class="wrap page"><button class="btn ghost sm" data-act="tback">${ic('back',16)} Gruppe</button><div class="row" style="margin:14px 0">${kidAv(id,72)}<div><h1 style="margin:0">${esc(k.name)}</h1><span class="muted">${esc(k.ak||'')} ${k.jg?'· Jahrgang '+esc(k.jg):''} ${k.tr?'· Toprope-Schein':''} ${k.vs?'· Vorstiegsschein':''} ${k.lic?'· Wettkampflizenz':''}</span></div></div>
   <div class="tabs">${tabs.map(([kk,n,i])=>`<button data-act="tkTab" data-arg="${kk}" aria-pressed="${t===kk}">${ic(i,18)} ${n}</button>`).join('')}</div>${b}</div>`;
@@ -1459,8 +1496,13 @@ function kidDetail(id){const k=S.kids[id];const t=S.tkidTab;const g=goalsOf(id);
 FORMS.coachNote=async()=>{const id=S.tkid;const g=goalsOf(id);await save(`kids/${id}/state/goals`,{...g,coachNote:$('#cn-t').value.trim()});toast('Gespeichert.')};
 let crT=0;document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.crate&&S.tkid){clearTimeout(crT);const id=S.tkid;crT=setTimeout(async()=>{const g=goalsOf(id);const cr={...(g.coachRate||{})};document.querySelectorAll('[data-crate]').forEach(x=>cr[x.dataset.crate]=Number(x.value));await save(`kids/${id}/state/goals`,{...g,coachRate:cr})},300)}});
 ACT.tlvl=async el=>{const [tid,v]=el.dataset.arg.split('|');const id=S.tkid;const t=techOf(id);await save(`kids/${id}/state/tech`,{...t,levels:{...t.levels,[tid]:Number(v)}});setTimeout(()=>syncStamps(id),400)};
-ACT.giveStamp=async el=>{const s=COACH_STAMPS.find(x=>x.id===el.dataset.arg);const id=S.tkid;const gm=game(id);await save(`kids/${id}/state/game`,{...gm,stamps:{...gm.stamps,['m_'+s.id+'_'+Date.now()]:{at:Date.now(),p:1,n:s.n,k:'Trainerin',ico:s.ico,d:'Von deiner Trainerin für dich.'}}});toast(`Stempel „${s.n}“ an ${kidName(id)} vergeben.`,'star')};
+ACT.giveStamp=async el=>{const s=COACH_STAMPS.find(x=>x.id===el.dataset.arg);const id=S.tkid;const gm=game(id);await save(`kids/${id}/state/game`,{...gm,stamps:{...gm.stamps,['m_'+s.id+'_'+Date.now()]:{at:Date.now(),p:1,n:s.n,k:'Trainerin',ico:s.ico,d:'Von deiner Trainerin für dich.'}}});toast(`Stempel „${s.n}“ an ${kidName(id)} vergeben. Zurücknehmen geht rechts unter „Vergebene Stempel“.`,'star')};
 ACT.giveBonus=async()=>{const id=S.tkid;const gm=game(id);await save(`kids/${id}/state/game`,{...gm,bonus:(gm.bonus||0)+1});toast('Extra-Päckchen verschenkt!','gift')};
+
+ACT.takeStamp=el=>{const sid=el.dataset.arg;const id=S.tkid;const d=stampDefs(id).find(x=>x.id===sid);sheet(`<h2>Stempel zurücknehmen?</h2><p>„${esc(d?d.n:'')}“ wird aus dem Stempelheft von ${esc(kidName(id))} entfernt. Ein dafür noch nicht geöffnetes Päckchen verschwindet auch.</p><div class="row"><button class="btn red" data-act="takeStampOk" data-arg="${esc(sid)}">Zurücknehmen</button><button class="btn ghost" data-act="close">Abbrechen</button></div>`)};
+ACT.takeStampOk=async el=>{const sid=el.dataset.arg;const id=S.tkid;const gm=game(id);const stamps={...gm.stamps};delete stamps[sid];sheet('');await save(`kids/${id}/state/game`,{...gm,stamps});
+  if(sid.startsWith('ch_')){const cid=sid.slice(3);const c=S.challenges[cid];if(c&&(c.done||{})[id]){const done={...c.done};delete done[id];await save('challenges/'+cid,{...c,done})}}toast('Stempel zurückgenommen.')};
+ACT.takeBonus=async()=>{const id=S.tkid;const gm=game(id);if(!gm.bonus)return;await save(`kids/${id}/state/game`,{...gm,bonus:gm.bonus-1});toast('Extra-Päckchen zurückgenommen.')};
 ACT.comment=el=>{const [kid,eid]=el.dataset.arg.split('|');const e=(S.entries[kid]||[]).find(x=>x.id===eid);if(!e)return;
   sheet(`<h2>Kommentar für ${esc(kidName(kid))}</h2>${entryHTML(e,kid,false).replace(/<div class="row" style="margin-top:10px">[\s\S]*?<\/div>\s*<\/div><\/article>$/,'</div></article>')}<form data-form="comment" data-arg="${esc(kid)}|${esc(eid)}" style="margin-top:12px"><label class="field"><span>Dein Kommentar</span><textarea id="cm-t" autofocus>${esc(e.coach&&e.coach.text||'')}</textarea></label><button class="btn" type="submit">${ic('check')} Speichern</button></form>`)};
 FORMS.comment=async f=>{const [kid,eid]=f.dataset.arg.split('|');const e=(S.entries[kid]||[]).find(x=>x.id===eid);const d={...e};delete d.id;d.coach={text:$('#cm-t').value.trim(),at:Date.now()};sheet('');await save(`kids/${kid}/entries/${eid}`,d);toast('Kommentar gespeichert.')};
@@ -1515,18 +1557,18 @@ function viewWettkaempfe(){
   const res=ids.flatMap(id=>(S.entries[id]||[]).filter(e=>e.type==='comp').map(e=>({...e,kid:id})));
   return `<div class="wrap page"><div class="spread"><h1 style="margin:0">Wettkämpfe 2027</h1><button class="btn" data-act="compEdit" data-arg="">${ic('plus')} Wettkampf hinzufügen</button></div>
   <p class="muted">Gestrichelt = Platzhalter-Woche aus dem Plan. Sobald ein Termin auf dav.results.info oder schulsport-hamburg.de steht, trag ihn hier ein. Plan-Faustregel: Woche davor = Wettkampfwoche, zwei Wochen davor = letzte harte Woche mit Elterninfo.</p>
-  <div class="scroll"><table class="stack"><thead><tr><th>Wettkampf</th><th>Disziplin</th><th>Termin</th><th>Stellenwert</th><th>Ergebnisse</th><th></th></tr></thead><tbody>${cs.map(c=>{const r=res.filter(e=>e.compId===c.id);return `<tr><td><b>${esc(c.name)}</b>${c.place?`<br><span class="small">${esc(c.place)}</span>`:''}</td><td>${(c.disc||[]).map(d=>`<span class="chip ${d}">${DISC[d].n}</span>`).join(' ')}</td><td class="nowrap">${c.tentative?`<span class="ev T" style="display:inline-block">ab ${fmtS(c.start)}</span>`:fmtS(c.start)+(c.end!==c.start?' – '+fmtS(c.end):'')}</td><td>${esc(c.rank||'')}</td><td>${r.map(e=>`${esc(kidName(e.kid))}${e.place?': '+e.place+(e.of?'/'+e.of:''):''}`).join('<br>')||'<span class="muted">–</span>'}</td><td><button class="btn sm ghost" data-act="compEdit" data-arg="${esc(c.id)}">${ic('pen',16)} Bearbeiten</button></td></tr>`}).join('')}</tbody></table></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Wettkampf</th><th>Disziplin</th><th>Termin</th><th>Stellenwert</th><th>Ergebnisse</th><th></th></tr></thead><tbody>${cs.map(c=>{const r=res.filter(e=>e.compId===c.id);return `<tr><td><b>${esc(c.name)}</b>${c.place?`<br><span class="small">${esc(c.place)}</span>`:''}</td><td>${(c.disc||[]).map(d=>`<span class="chip ${d}">${DISC[d].n}</span>`).join(' ')}</td><td class="nowrap">${c.tentative?`<span class="ev T" style="display:inline-block">ab ${fmtS(c.start)}</span>`:fmtS(c.start)+(c.end!==c.start?' – '+fmtS(c.end):'')}</td><td>${esc(c.rank||'')}${c.wertung?`<br><span class="small">Wertung: ${esc(c.wertung)}</span>`:''}</td><td>${r.map(e=>`${esc(kidName(e.kid))}${e.place?': '+e.place+(e.of?'/'+e.of:''):''}`).join('<br>')||'<span class="muted">–</span>'}</td><td><button class="btn sm ghost" data-act="compEdit" data-arg="${esc(c.id)}">${ic('pen',16)} Bearbeiten</button></td></tr>`}).join('')}</tbody></table></div>
   <div class="panel blue" style="margin-top:16px"><h3>${ic('check')} Elterninfo vor dem Wettkampf</h3><ul class="list"><li><span class="dot"></span>Treffpunkt und Treffzeit</li><li><span class="dot"></span>Ausschreibung und Modus</li><li><span class="dot"></span>Packliste (siehe Gipfelpfad)</li><li><span class="dot"></span>Hinweis: an den Tagen davor ausruhen</li><li><span class="dot"></span>Lizenz geprüft (DAV-Wettkampflizenz Basis für Landes- und Regionalwettkämpfe, PRO für Bundeswettkämpfe)</li></ul></div></div>`;
 }
 ACT.compEdit=el=>{const id=el.dataset.arg;const c=id?allComps().find(x=>x.id===id):{name:'',disc:['B'],rank:'Trainingswettkampf'};
   sheet(`<h2>${id?esc(c.name):'Neuer Wettkampf'}</h2><form data-form="comp" data-arg="${esc(id)}"><label class="field"><span>Name</span><input id="cp-n" type="text" value="${esc(c.name)}" required></label>
   <div class="field"><span>Disziplinen</span><div class="row">${Object.entries(DISC).map(([k,d])=>`<label class="chip" style="padding:8px 12px"><input type="checkbox" name="cp-d" value="${k}" ${(c.disc||[]).includes(k)?'checked':''}> ${d.n}</label>`).join('')}</div></div>
   <div class="grid g2"><label class="field"><span>Datum (leer = Platzhalter)</span><input id="cp-s" type="date" value="${esc(c.tentative?'':c.start||'')}"></label><label class="field"><span>Bis (optional)</span><input id="cp-e" type="date" value="${esc(!c.tentative&&c.end!==c.start?c.end:'')}"></label></div>
-  <label class="field"><span>Ort / Halle</span><input id="cp-p" type="text" value="${esc(c.place||'')}"></label><label class="field"><span>Stellenwert</span><input id="cp-r" type="text" value="${esc(c.rank||'')}"></label>
+  <label class="field"><span>Wertung</span><select id="cp-w"><option value="">noch offen</option>${['Mädchen und Jungen getrennt','gemischt'].map(w=>`<option ${c.wertung===w?'selected':''}>${w}</option>`).join('')}</select></label><label class="field"><span>Ort / Halle</span><input id="cp-p" type="text" value="${esc(c.place||'')}"></label><label class="field"><span>Stellenwert</span><input id="cp-r" type="text" value="${esc(c.rank||'')}"></label>
   <label class="field"><span>Notiz (sichtbar für Kinder)</span><textarea id="cp-no">${esc(c.note||'')}</textarea></label>
   <div class="row"><button class="btn" type="submit">${ic('check')} Speichern</button>${id?`<button type="button" class="btn red" data-act="compDel" data-arg="${esc(id)}">Löschen</button>`:''}</div></form>`)};
 FORMS.comp=async f=>{const id=f.dataset.arg||uid();const disc=[...f.querySelectorAll('[name=cp-d]:checked')].map(x=>x.value);const s=$('#cp-s').value,e=$('#cp-e').value;
-  const base=COMPS_BASE.find(b=>b.id===id);const d={name:$('#cp-n').value.trim(),disc,date:s||'',end:e||'',place:$('#cp-p').value.trim(),rank:$('#cp-r').value.trim(),note:$('#cp-no').value.trim()};
+  const base=COMPS_BASE.find(b=>b.id===id);const d={name:$('#cp-n').value.trim(),disc,date:s||'',end:e||'',place:$('#cp-p').value.trim(),wertung:$('#cp-w').value,rank:$('#cp-r').value.trim(),note:$('#cp-no').value.trim()};
   if(!base&&!s)return toast('Für neue Wettkämpfe bitte ein Datum angeben.','x');
   await save('comps/'+id,d);sheet('');toast('Wettkampf gespeichert.')};
 ACT.compDel=async el=>{await save('comps/'+el.dataset.arg,{deleted:true});sheet('');toast('Gelöscht.')};

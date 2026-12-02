@@ -331,3 +331,17 @@ const SOURCES = [
  ['Lattice Training: Is pull-up training a waste of time?','https://latticetraining.com/blog/pull-ups-dimishing-returns'],
  ['BMC: Growing pains – training young climbers','https://thebmc.co.uk/growing-pains-training-young-climbers']
 ];
+
+/* ===== Tagebuch: Antworten zum Antippen & Grade ===== */
+const GRADES_UIAA=['3','4-','4','4+','5-','5','5+','6-','6','6+','7-','7','7+','8-','8','8+','9-','9','9+'];
+const GRADES_FB=['3','4','4+','5','5+','6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+'];
+const HALL_COLORS=['Gelb','Grün','Blau','Rot','Schwarz','Weiß','Lila','Orange','Pink'];
+const OPT={
+ good:['Ich habe etwas Neues geschafft','Ich habe es mehrmals versucht und nicht aufgegeben','Ich war mutig','Meine Füße waren leise und genau','Ich habe sicher und aufmerksam gesichert','Ich habe andere angefeuert oder ihnen geholfen','Ich war konzentriert'],
+ hard:['Die Kraft ging aus','Ich hatte Angst vorm Fallen','Ich wusste nicht, wie die Route geht','Meine Füße sind abgerutscht','Die Technik der Woche klappt noch nicht','Ich war unkonzentriert','Ich war müde','Sichern war noch schwierig'],
+ learn:['Fehler zeigen mir, woran ich arbeiten kann','Wenn ich übe, werde ich besser','Eine andere Lösung zu probieren hilft','Pausen geben mir wieder Kraft','Vorher genau anschauen spart Kraft','Ich kann mehr, als ich dachte','Nachfragen bringt mich weiter'],
+ cgood:['Ich war gut aufgewärmt','Ich habe die Boulder und Routen vorher genau angeschaut','Ich bin ruhig geblieben','Ich habe meine Flash-Versuche genutzt','Ich habe bis zum Schluss gekämpft','Ich habe meine Pausen gut eingeteilt'],
+ cchange:['Mir mehr Zeit zum Anschauen nehmen','Mich besser aufwärmen','Ruhiger atmen','Mehr trinken und essen','Nach einem Fehlversuch etwas anderes probieren','Weniger Kraft bei Fehlversuchen verschwenden'],
+ clearn:['Ich kann mit Aufregung umgehen','Auch ein Fehlversuch bringt mich weiter','Mein Training hat sich gelohnt','Ich weiß jetzt, woran ich arbeiten will','Wettkämpfe machen mir Spaß']
+};
+const BORG=['','sehr leicht','leicht','mittel','etwas anstrengend','anstrengend','schwer','schwer','sehr schwer','sehr schwer','maximal'];
