@@ -197,6 +197,7 @@ function entrySheet(){
    ${chipsField('hard','Was war schwierig oder kann ich nächstes Mal besser machen?','Schwierige Stellen zeigen dir, woran du als Nächstes arbeitest.','en-hard',e.hard)}
    ${chipsField('learn','Was habe ich daraus gelernt?','','en-learned',e.learned)}
    <div class="grid g2"><label class="field"><span>Wie viele Boulder oder Routen hast du geschafft?</span><input id="en-boulders" type="number" min="0" inputmode="numeric" value="${esc(e.boulders||'')}"></label><label class="field"><span>${t&&t.kind==='B'?'Schwerster geschaffter Boulder':t&&t.kind==='L'?'Schwerste geschaffte Route':'Schwerste geschaffte Route oder Boulder'}</span>${gradeSelect(isF?'':t&&t.kind,e.hardest)}</label></div>
+   ${t&&t.kind==='L'?`<label class="field"><span>Meine beste Speed-Zeit bis Griff 15 (Sekunden, freiwillig)</span><small class="muted">Nur eintragen, wenn die Zeit gestoppt wurde, am besten direkt nach dem Lauf. Trägt deine Trainerin die Zeit ein, zählt ihre.</small><input id="en-speed15" type="text" inputmode="decimal" placeholder="z. B. 9,85" value="${esc(e.speed15?String(e.speed15).replace('.',','):'')}"></label>`:''}
    <label class="field"><span>Wie anstrengend war das ganze Training für dich? (${e.borg||5}/10: ${BORG[e.borg||5]})</span><input id="en-borg" type="range" min="1" max="10" value="${e.borg||5}"></label>`}
   <div class="field"><span>Tut irgendwas weh?</span><div class="seg">${['Finger','Schulter','Ellbogen','Haut','Knie','Fuß'].map(p=>`<button type="button" data-act="pain" data-arg="${p}" aria-pressed="${(e.pain||[]).includes(p)}">${p}</button>`).join('')}</div></div>
   ${(e.pain||[]).includes('Finger')?`<div class="warnbox" style="margin-bottom:14px">${ic('heart')} <span>Finger tun weh? Sag es sofort deiner Trainerin! Dann gibt es eine Woche Kletterpause, damit deine Wachstumsfugen heilen.</span></div>`:(e.pain||[]).length?`<div class="warnbox" style="margin-bottom:14px">${ic('heart')} <span>Sag deiner Trainerin Bescheid, wenn etwas wehtut.</span></div>`:''}
@@ -206,6 +207,7 @@ function entrySheet(){
 function readDraft(){const v=id=>{const x=document.getElementById(id);return x?x.value:undefined};
   ['date','did','good','hard','learned','change','hardest','ak'].forEach(k=>{const x=v('en-'+k);if(x!==undefined)draft[k]=x});
   ['boulders','borg','place','of','nerv'].forEach(k=>{const x=v('en-'+k);if(x!==undefined)draft[k]=x===''?'':Number(x)});
+  const sp=v('en-speed15');if(sp!==undefined){const n=parseFloat(sp.replace(',','.'));draft.speed15=n>0&&n<60?Math.round(n*100)/100:''}
   const c=v('en-comp');if(c!==undefined){draft.compId=c;const cc=allComps().find(x=>x.id===c);draft.compName=cc?cc.name:v('en-cname');if(cc&&!(draft.disc||[]).length)draft.disc=[...cc.disc];if(cc&&cc.wertung&&!draft.wertung)draft.wertung=cc.wertung}}
 ACT.chip=el=>{const [k,i]=el.dataset.arg.split('|');const o=optsFor(k)[Number(i)];const key=CHIPKEY[k];const cur=draft[key]||[];draft[key]=cur.includes(o)?cur.filter(x=>x!==o):[...cur,o];el.setAttribute('aria-pressed',draft[key].includes(o))};
 ACT.wertung=el=>{readDraft();draft.wertung=draft.wertung===el.dataset.arg?'':el.dataset.arg;entrySheet()};
@@ -311,27 +313,82 @@ function radarSVG(self,coach){
   ${AXES.map((a,i)=>{const [x,y]=pt(i,5);const [lx,ly]=pt(i,6.1);return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/><text x="${lx}" y="${ly+4}" text-anchor="${Math.abs(lx-cx)<10?'middle':lx>cx?'start':'end'}">${a.n}</text>`}).join('')}
   ${coach&&Object.keys(coach).length?poly(coach,'#1f8fd0',1):''}${poly(self,'#ff7a1a')}</svg>`;
 }
+function chipToggle(field,opts,sel){return `<div class="seg">${opts.map((o,i)=>`<button type="button" data-act="vchip" data-arg="${field}|${i}" aria-pressed="${(sel||[]).includes(o)}">${esc(o)}</button>`).join('')}</div>`}
 function viewZiele(){
-  const id=me();const g=goalsOf(id);
-  return hero('Meine Ziele & Vision','Wo willst du hin? Was kannst du schon richtig gut, was willst du besser machen?',1)+`<div class="wrap page"><div class="grid g2">
-  <div class="panel"><h3>${ic('peak')} Mein Gipfel (Vision)</h3><p class="small muted">Wovon träumst du beim Klettern? Das darf groß sein!</p>
-   <form data-form="vision"><label class="field"><span>Mein großer Traum</span><textarea id="vi-v" placeholder="Ich will …">${esc(g.vision)}</textarea></label><label class="field"><span>Warum ist mir das wichtig?</span><textarea id="vi-w" placeholder="Weil …">${esc(g.why)}</textarea></label><button class="btn" type="submit">${ic('check')} Speichern</button></form>
+  const id=me();const g=goalsOf(id);const goals=g.goals||[];const mix=GOAL_KINDS.map(([k,d,c])=>({k,d,c,n:goals.filter(x=>(x.kind||'Lernen')===k).length}));
+  const onlyResult=goals.length&&mix[3].n===goals.length;const ny=g.notYet||[];
+  return hero('Mein Gipfel','Ein Gipfel ist mehr als ein Pokal: Wer willst du als Kletterin oder Kletterer sein, was willst du können, was erleben?',1)+`<div class="wrap page"><div class="grid g2">
+  <div class="panel"><h3>${ic('peak')} Meine Vision</h3>
+   <form data-form="vision"><label class="field"><span>Mein großer Traum</span><textarea id="vi-v" placeholder="Irgendwann will ich …">${esc(g.vision)}</textarea></label><label class="field"><span>Warum ist mir das wichtig?</span><textarea id="vi-w" placeholder="Weil …">${esc(g.why)}</textarea></label><button class="btn" type="submit">${ic('check')} Speichern</button></form>
+   <h4 style="margin-top:16px">So will ich als Kletterer oder Kletterin sein</h4>${chipToggle('who',VISION.who,g.who)}
+   <h4 style="margin-top:14px">Das will ich können</h4>${chipToggle('skills',VISION.skills,g.skills)}
+   <h4 style="margin-top:14px">Das will ich erleben</h4>${chipToggle('live',VISION.live,g.live)}
    ${g.coachNote?`<div class="coachnote">${avatar('monkey','#ffc93c',36)}<div><b>Trainerin:</b> ${esc(g.coachNote)}</div></div>`:''}</div>
-  <div class="panel"><h3>${ic('flag')} Meine Ziele für die Saison</h3><p class="small muted">Gute Ziele sind <b>konkret</b> und <b>erreichbar</b>. Nicht „stärker werden“, sondern „10 Klimmzüge“ oder „Heelhook sicher können“.</p>
-   ${(g.goals||[]).map(x=>`<div class="goal ${x.done?'done':''}"><button class="tick" data-act="goalTick" data-arg="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="Erledigt">${x.done?ic('check',18,3):''}</button><div style="flex:1"><div class="gt"><b>${esc(x.txt)}</b></div><div class="row small"><span class="chip ${x.disc||''}">${x.disc?DISC[x.disc].n:'Allgemein'}</span><span class="muted">${esc(x.kind||'')}</span></div></div><button class="btn sm ghost" data-act="goalDel" data-arg="${esc(x.id)}" aria-label="Ziel löschen">${ic('x',16)}</button></div>`).join('')||'<p class="muted">Noch keine Ziele.</p>'}
-   <form data-form="goal" style="margin-top:12px"><label class="field"><span>Neues Ziel</span><input id="go-t" type="text" placeholder="z. B. Junior Jam Finale erreichen"></label>
-   <div class="grid g2"><label class="field"><span>Disziplin</span><select id="go-d"><option value="">Allgemein</option>${Object.entries(DISC).map(([k,d])=>`<option value="${k}">${d.n}</option>`).join('')}</select></label><label class="field"><span>Art</span><select id="go-k"><option>Lernen</option><option>Leistung</option><option>Ergebnis</option><option>Kopf & Herz</option></select></label></div>
-   <button class="btn ghost" type="submit">${ic('plus')} Ziel hinzufügen</button></form></div></div>
+  <div class="grid" style="align-content:start">
+  <div class="panel stampbook"><h3>${ic('bolt')} Kann ich noch nicht … aber bald!</h3><p class="small">Das kleine Wort <b>noch</b> macht den Unterschied. Schreib auf, was du noch nicht kannst. Wenn es klappt, hakst du es ab.</p>
+   <ul class="list">${ny.map(x=>`<li style="align-items:center"><button class="tick" data-act="nyTick" data-arg="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="Kann ich jetzt">${x.done?ic('check',18,3):''}</button><span style="flex:1">${x.done?`<b>Kann ich jetzt:</b> ${esc(x.txt)} <span class="small muted">seit ${new Date(x.done).toLocaleDateString('de-DE')}</span>`:`Ich kann <b>noch</b> nicht: ${esc(x.txt)}`}</span><button class="btn sm ghost" data-act="nyDel" data-arg="${esc(x.id)}" aria-label="Löschen">${ic('x',14)}</button></li>`).join('')||'<li class="muted">Noch leer.</li>'}</ul>
+   <form data-form="notyet" style="margin-top:10px" class="row"><input id="ny-t" type="text" placeholder="z. B. einen Heelhook halten" style="flex:1 1 200px"><button class="btn ghost" type="submit">${ic('plus')} Dazu</button></form></div>
+  <div class="panel"><h3>${ic('flag')} Meine Ziele für die Saison</h3>
+   <div class="row small" style="gap:6px;margin-bottom:8px">${mix.map(m=>`<span class="chip" style="border-color:${m.c}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${m.c}"></i>${m.k}: ${m.n}</span>`).join('')}</div>
+   <p class="small muted">${onlyResult?'Platzierungen hast du nicht ganz in der Hand. Nimm noch ein Lern- oder Kopf-&-Herz-Ziel dazu, das kannst du selbst schaffen.':'Gut ist eine Mischung: Lernziele und Kopf-&-Herz-Ziele hast du selbst in der Hand, Ergebnisse kommen dann oft von allein.'}</p>
+   ${goals.map(x=>{const kk=GOAL_KINDS.find(k=>k[0]===(x.kind||'Lernen'))||GOAL_KINDS[0];return `<div class="goal ${x.done?'done':''}"><button class="tick" data-act="goalTick" data-arg="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="Erledigt">${x.done?ic('check',18,3):''}</button><div style="flex:1"><div class="gt"><b>${esc(x.txt)}</b></div><div class="row small"><span class="chip" style="border-color:${kk[2]}">${esc(kk[0])}</span>${x.disc?`<span class="chip ${x.disc}">${DISC[x.disc].n}</span>`:''}</div>${x.step?`<div class="small" style="margin-top:4px"><b>Mein nächster Schritt:</b> ${esc(x.step)}</div>`:''}</div><button class="btn sm ghost" data-act="goalDel" data-arg="${esc(x.id)}" aria-label="Ziel löschen">${ic('x',16)}</button></div>`}).join('')||'<p class="muted">Noch keine Ziele.</p>'}
+   <form data-form="goal" style="margin-top:12px"><label class="field"><span>Neues Ziel</span><input id="go-t" type="text" placeholder="z. B. Heelhook sicher können"></label>
+   <div class="grid g2"><label class="field"><span>Art</span><select id="go-k">${GOAL_KINDS.map(k=>`<option value="${k[0]}">${k[0]}: ${k[1]}</option>`).join('')}</select></label><label class="field"><span>Disziplin</span><select id="go-d"><option value="">Allgemein</option>${Object.entries(DISC).map(([k,d])=>`<option value="${k}">${d.n}</option>`).join('')}</select></label></div>
+   <label class="field"><span>Mein nächster Schritt dafür (freiwillig)</span><input id="go-s" type="text" placeholder="z. B. jedes Training 3 Hooks üben"></label>
+   <button class="btn ghost" type="submit">${ic('plus')} Ziel hinzufügen</button></form>
+   <h4 style="margin-top:12px">Ideen zum Antippen</h4><div class="seg">${GOAL_KINDS.flatMap(([k])=>GOAL_IDEAS[k].map(t=>`<button type="button" data-act="goalIdea" data-arg="${esc(k)}|${esc(t)}">${esc(t)}</button>`)).join('')}</div></div></div></div>
+  ${speedPanel(id)}
   <div class="panel" style="margin-top:16px"><h3>${ic('eye')} Stärken & Schwächen</h3><div class="grid g2"><div>
-   <p class="small muted">Schätz dich ehrlich ein: 1 = übe ich noch, 5 = kann ich super.</p>
+   <p class="small muted">Schätz dich ehrlich ein: 1 = übe ich noch, 5 = kann ich schon gut. Schwächen sind keine Fehler, sondern dein nächster Trainingsschritt.</p>
    ${AXES.map(a=>`<label class="rate"><b>${a.n}</b><input type="range" min="1" max="5" value="${g.self[a.id]||3}" data-rate="${a.id}" aria-label="${a.n}"></label>`).join('')}
    <h4 style="margin-top:14px">Mein Fokus (wähle 2)</h4><div class="seg">${AXES.map(a=>`<button data-act="focus" data-arg="${a.id}" aria-pressed="${(g.focus||[]).includes(a.id)}">${a.n}</button>`).join('')}</div></div>
    <div>${radarSVG(g.self,g.coachRate)}<div class="legend" style="justify-content:center"><span><i style="background:#ff7a1a"></i>Ich</span>${Object.keys(g.coachRate||{}).length?'<span><i style="background:#1f8fd0"></i>Trainerin</span>':''}</div>
    ${(g.focus||[]).length?`<div class="panel blue" style="margin-top:12px"><b>Übungen für deinen Fokus:</b><ul class="list" style="margin-top:6px">${g.focus.flatMap(a=>(AXIS_TIPS[a]||[]).slice(0,1).map(tid=>{const t=TECH.find(x=>x.id===tid);return `<li><span class="dot"></span><span><b>${esc(t.short)}:</b> ${esc(t.drills.slice(0,2).join(', '))} <button class="btn sm ghost" data-act="tech" data-arg="${t.id}">mehr</button></span></li>`})).join('')}</ul></div>`:''}</div></div></div></div>`;
 }
-FORMS.vision=async()=>{const id=me();const g=goalsOf(id);await save(`kids/${id}/state/goals`,{...g,vision:$('#vi-v').value.trim(),why:$('#vi-w').value.trim()});toast('Vision gespeichert!');syncStamps(id,true)};
-FORMS.goal=async()=>{const t=$('#go-t').value.trim();if(!t)return;const id=me();const g=goalsOf(id);await save(`kids/${id}/state/goals`,{...g,goals:[...(g.goals||[]),{id:uid(),txt:t,disc:$('#go-d').value,kind:$('#go-k').value,done:false}]});toast('Ziel hinzugefügt!');setTimeout(()=>syncStamps(id,true),400)};
-ACT.goalTick=async el=>{const id=me();const g=goalsOf(id);const goals=g.goals.map(x=>x.id===el.dataset.arg?{...x,done:!x.done,doneAt:!x.done?Date.now():null}:x);await save(`kids/${id}/state/goals`,{...g,goals});if(goals.find(x=>x.id===el.dataset.arg).done)toast('Ziel erreicht! Stark!','star');setTimeout(()=>syncStamps(id,true),400)};
-ACT.goalDel=async el=>{const id=me();const g=goalsOf(id);await save(`kids/${id}/state/goals`,{...g,goals:g.goals.filter(x=>x.id!==el.dataset.arg)})};
-ACT.focus=async el=>{const id=me();const g=goalsOf(id);let f=[...(g.focus||[])];const a=el.dataset.arg;f=f.includes(a)?f.filter(x=>x!==a):[...f,a].slice(-2);await save(`kids/${id}/state/goals`,{...g,focus:f});setTimeout(()=>syncStamps(id,true),400)};
+const saveGoals=(id,g)=>save(`kids/${id}/state/goals`,g);
+FORMS.vision=async()=>{const id=me();const g=goalsOf(id);await saveGoals(id,{...g,vision:$('#vi-v').value.trim(),why:$('#vi-w').value.trim()});toast('Vision gespeichert!');syncStamps(id,true)};
+ACT.vchip=async el=>{const [f,i]=el.dataset.arg.split('|');const o=VISION[f][Number(i)];const id=me();const g=goalsOf(id);const cur=g[f]||[];const nx=cur.includes(o)?cur.filter(x=>x!==o):[...cur,o];el.setAttribute('aria-pressed',nx.includes(o));await saveGoals(id,{...g,[f]:nx})};
+FORMS.notyet=async()=>{const t=$('#ny-t').value.trim();if(!t)return;const id=me();const g=goalsOf(id);await saveGoals(id,{...g,notYet:[...(g.notYet||[]),{id:uid(),txt:t,done:0}]})};
+ACT.nyTick=async el=>{const id=me();const g=goalsOf(id);const ny=(g.notYet||[]).map(x=>x.id===el.dataset.arg?{...x,done:x.done?0:Date.now()}:x);await saveGoals(id,{...g,notYet:ny});if(ny.find(x=>x.id===el.dataset.arg).done)toast('Aus „noch nicht“ wurde „kann ich“! Stark.','star');setTimeout(()=>syncStamps(id,true),400)};
+ACT.nyDel=async el=>{const id=me();const g=goalsOf(id);await saveGoals(id,{...g,notYet:(g.notYet||[]).filter(x=>x.id!==el.dataset.arg)})};
+FORMS.goal=async()=>{const t=$('#go-t').value.trim();if(!t)return;const id=me();const g=goalsOf(id);await saveGoals(id,{...g,goals:[...(g.goals||[]),{id:uid(),txt:t,disc:$('#go-d').value,kind:$('#go-k').value,step:$('#go-s').value.trim(),done:false}]});toast('Ziel hinzugefügt!');setTimeout(()=>syncStamps(id,true),400)};
+ACT.goalIdea=el=>{const [k,t]=el.dataset.arg.split('|');$('#go-t').value=t;$('#go-k').value=k;$('#go-s').focus()};
+ACT.goalTick=async el=>{const id=me();const g=goalsOf(id);const goals=g.goals.map(x=>x.id===el.dataset.arg?{...x,done:!x.done,doneAt:!x.done?Date.now():null}:x);await saveGoals(id,{...g,goals});if(goals.find(x=>x.id===el.dataset.arg).done)toast('Ziel erreicht! Stark!','star');setTimeout(()=>syncStamps(id,true),400)};
+ACT.goalDel=async el=>{const id=me();const g=goalsOf(id);await saveGoals(id,{...g,goals:g.goals.filter(x=>x.id!==el.dataset.arg)})};
+ACT.focus=async el=>{const id=me();const g=goalsOf(id);let f=[...(g.focus||[])];const a=el.dataset.arg;f=f.includes(a)?f.filter(x=>x!==a):[...f,a].slice(-2);await saveGoals(id,{...g,focus:f});setTimeout(()=>syncStamps(id,true),400)};
+
+/* ---------- Speed-Kurve ---------- */
+const fmtT=t=>t.toFixed(2).replace('.',',');
+function speedData(kid){const pts=[];Object.entries(S.sessions).forEach(([d,s])=>{const v=s.speed&&s.speed[kid];if(v&&v.t15>0)pts.push({d,t:v.t15,src:'coach'})});
+  (S.entries[kid]||[]).forEach(e=>{if(e.speed15>0&&!pts.find(p=>p.d===e.date))pts.push({d:e.date,t:Number(e.speed15),src:'self'})});return pts.sort((a,b)=>a.d.localeCompare(b.d))}
+function trendOf(pts){if(pts.length<3)return null;const x0=P(pts[0].d);const xs=pts.map(p=>(P(p.d)-x0)/864e5),ys=pts.map(p=>p.t);const n=xs.length,mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+  let sxy=0,sxx=0;xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2});const m=sxx?sxy/sxx:0;const b=my-m*mx;return{m,b,from:b,to:m*xs[n-1]+b}}
+function speedPanel(kid,coachMode){const pts=speedData(kid);
+  const best=pts.length?pts.reduce((a,p)=>p.t<a.t?p:a):null;const tr=trendOf(pts);
+  const head=!pts.length?'Noch keine Speed-Zeiten':tr?(tr.to<tr.from?`Dein Trend: ${fmtT(tr.from-tr.to)} s schneller seit ${fmtS(pts[0].d)}`:'Dein Trend ist gerade flach. Dranbleiben lohnt sich!'):'Noch zu wenig Messungen für einen Trend';
+  if(pts.length)afterRender.push(()=>{const el=document.getElementById('speedfig');if(el)drawSpeed(el,pts,tr)});
+  return `<div class="panel" style="margin-top:16px"><div class="spread"><h3 style="margin:0">${ic('bolt')} ${coachMode?'Speed':'Meine Speed-Kurve'}: Zeit bis Griff 15</h3>${best?`<span class="chip S">Bestzeit ${fmtT(best.t)} s · ${fmtS(best.d)}</span>`:''}</div>
+  <p style="margin:8px 0 0"><b>${head}</b></p>
+  ${pts.length?`<div class="fig" style="min-height:260px;margin-top:8px"><svg id="speedfig" role="img" aria-label="Speed-Zeiten bis Griff 15 über die Saison"></svg><div id="speedtip" class="chip" style="position:absolute;display:none;pointer-events:none;background:var(--bg)"></div></div>
+   <div class="legend small" style="margin-top:6px"><span><i style="background:var(--speed);border-radius:50%"></i>im Training gestoppt</span><span><i style="background:var(--bg);border:2px solid var(--speed);border-radius:50%"></i>selbst eingetragen</span><span><i style="background:var(--muted);height:3px"></i>Trend</span></div>
+   <p class="small muted" style="margin-top:6px">Mal schneller, mal langsamer ist ganz normal: Müdigkeit, Tagesform, Aufwärmen. Wichtig ist die Linie über viele Wochen.</p>
+   <details class="small"><summary>Alle Zeiten als Tabelle</summary><div class="scroll"><table><thead><tr><th>Datum</th><th style="text-align:right">Zeit</th><th>Quelle</th></tr></thead><tbody>${[...pts].reverse().map(p=>`<tr><td>${fmtS(p.d)}</td><td style="text-align:right" class="nowrap">${fmtT(p.t)} s</td><td>${p.src==='coach'?'Training':'selbst'}</td></tr>`).join('')}</tbody></table></div></details>`
+  :`<p class="small muted">Mittwochs stoppt deine Trainerin die Zeit bis zum 15. Griff und trägt deine beste Zeit gleich ein. So entsteht hier über die Monate deine Kurve.</p>`}</div>`}
+function drawSpeed(svg,pts,tr){const tip=document.getElementById('speedtip');
+  const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const ml=W<520?54:64,mr=20,mt=26,mb=30;
+    const x0=P(pts[0].d).getTime(),x1=Math.max(P(pts[pts.length-1].d).getTime(),x0+864e5*14);const ts=pts.map(p=>p.t);let lo=Math.floor(Math.min(...ts)*2)/2-.5,hi=Math.ceil(Math.max(...ts)*2)/2+.5;
+    const X=d=>ml+(P(d).getTime()-x0)/(x1-x0)*(W-ml-mr),Y=t=>mt+(t-lo)/(hi-lo)*(H-mt-mb);
+    const step=(hi-lo)>4?1:.5;let grid='';for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step){const y=Y(v);grid+=`<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="${ml-8}" y="${y+4}" text-anchor="end" font-size="13" fill="var(--muted)">${String(v).replace('.',',')} s</text>`}
+    let xt='';const d0=P(pts[0].d);for(let m=0;m<24;m++){const dt=new Date(d0.getFullYear(),d0.getMonth()+m,1,12);if(dt.getTime()>x1)break;if(dt.getTime()<x0)continue;const x=X(iso(dt));if(W<520&&m%2)continue;xt+=`<text x="${x}" y="${H-8}" text-anchor="middle" font-size="13" fill="var(--muted)">${MN[dt.getMonth()].slice(0,3)}</text>`}
+    const line=pts.map((p,i)=>`${i?'L':'M'}${X(p.d).toFixed(1)} ${Y(p.t).toFixed(1)}`).join(' ');
+    const trend=tr?`<line x1="${X(pts[0].d)}" y1="${Y(tr.from)}" x2="${X(pts[pts.length-1].d)}" y2="${Y(tr.to)}" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5"/>`:'';
+    const best=pts.reduce((a,p)=>p.t<a.t?p:a);
+    svg.innerHTML=`${grid}<text x="${ml}" y="14" font-size="13" font-weight="800" fill="var(--ink)">schneller ↑</text>${xt}${trend}<path d="${line}" fill="none" stroke="var(--speed)" stroke-width="2" stroke-opacity=".55"/>
+    ${pts.map(p=>`<circle cx="${X(p.d)}" cy="${Y(p.t)}" r="5" fill="${p.src==='coach'?'var(--speed)':'var(--bg)'}" stroke="${p.src==='coach'?'var(--bg)':'var(--speed)'}" stroke-width="2"/>`).join('')}
+    <text x="${Math.min(X(best.d),W-mr-60)}" y="${Y(best.t)-12}" text-anchor="middle" font-size="13" font-weight="800" fill="var(--ink)" style="paint-order:stroke;stroke:var(--panel);stroke-width:4px">Bestzeit</text>`;
+    svg.onpointermove=e=>{const r=svg.getBoundingClientRect();const mx=e.clientX-r.left;let bp=pts[0],bd=1e9;pts.forEach(p=>{const d=Math.abs(X(p.d)-mx);if(d<bd){bd=d;bp=p}});
+      tip.style.display='block';tip.textContent=`${fmtS(bp.d)}: ${fmtT(bp.t)} s${bp.src==='self'?' (selbst)':''}`;tip.style.left=Math.min(W-150,Math.max(0,X(bp.d)-60))+'px';tip.style.top=Math.max(0,Y(bp.t)-44)+'px'};
+    svg.onpointerleave=()=>{tip.style.display='none'}};
+  draw();if(svg._ro)svg._ro.disconnect();const ro=new ResizeObserver(draw);ro.observe(svg);svg._ro=ro}
+
 let rateT=0;document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rate&&me()){clearTimeout(rateT);const id=me();rateT=setTimeout(async()=>{const g=goalsOf(id);const self={...g.self};document.querySelectorAll('[data-rate]').forEach(x=>self[x.dataset.rate]=Number(x.value));await save(`kids/${id}/state/goals`,{...g,self})},300)}});

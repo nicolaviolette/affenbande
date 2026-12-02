@@ -102,9 +102,11 @@ const nextComp=()=>allComps().find(c=>c.end>=TODAY()&&c.id!=='jjq')||null;
 /* ===== Spiel: Stempel, Päckchen, Karten ===== */
 const kidState=id=>S.state[id]||{};
 const game=id=>({stamps:{},cards:{},opened:0,bonus:0,qwins:0,...(kidState(id).game||{})});
-const goalsOf=id=>({vision:'',why:'',goals:[],self:{},coachRate:{},focus:[],...(kidState(id).goals||{})});
+const goalsOf=id=>({vision:'',why:'',goals:[],self:{},coachRate:{},focus:[],who:[],skills:[],live:[],notYet:[],...(kidState(id).goals||{})});
 const techOf=id=>({levels:{},...(kidState(id).tech||{})});
-STAMPS.push({id:'q1',n:'Quartett-Sieg',k:'Karten',p:1,ico:'medal',d:'Dein erstes Kletter-Quartett gewonnen.',test:c=>c.qwins>=1},
+STAMPS.push({id:'sp5',n:'Stoppuhr-Profi',k:'Training',p:1,ico:'bolt',d:'5 Speed-Zeiten im Training gestoppt. Jetzt siehst du deinen Trend.',test:c=>c.speedN>=5},
+            {id:'ny1',n:'Noch-nicht geknackt',k:'Ziele',p:1,ico:'bolt',d:'Etwas, das du noch nicht konntest, kannst du jetzt.',test:c=>c.notYetDone>=1},
+            {id:'q1',n:'Quartett-Sieg',k:'Karten',p:1,ico:'medal',d:'Dein erstes Kletter-Quartett gewonnen.',test:c=>c.qwins>=1},
             {id:'q10',n:'Quartett-Champion',k:'Karten',p:2,ico:'crown',d:'10 Quartette gewonnen.',test:c=>c.qwins>=10});
 
 function attendance(kid){
@@ -121,7 +123,8 @@ function stampCtx(kid){
     att:a.att,streak:a.best,phases:a.phases,techSafe:Object.values(techOf(kid).levels).filter(v=>v>=3).length,
     comps:comps.length,compDiscs:discs.size,friends:S.friends.filter(f=>f.status==='ok'&&(f.a===kid||f.b===kid)).length,
     trades:S.trades.filter(t=>t.status==='accepted'&&(t.from===kid||t.to===kid)).length,
-    unique:Object.values(gm.cards).filter(n=>n>0).length,qwins:gm.qwins||0};
+    unique:Object.values(gm.cards).filter(n=>n>0).length,qwins:gm.qwins||0,
+    speedN:Object.values(S.sessions).filter(x=>x.speed&&x.speed[kid]&&x.speed[kid].t15>0).length,notYetDone:(g.notYet||[]).filter(x=>x.done).length};
 }
 function stampDefs(kid){
   const gm=game(kid);const extra=Object.entries(gm.stamps).filter(([id])=>/^(m_|ch_)/.test(id)).map(([id,v])=>({id,n:v.n,k:v.k||'Trainerin',ico:v.ico||'star',p:v.p||1,d:v.d||'',manual:1}));
@@ -162,7 +165,9 @@ function seedDemo(db){
     set(`kids/${id}`,{name:n,av,color:col,pin:'demo',salt:'demo',jg,ak,tr:true,vs:ak==='U13'&&i%2===1,lic:i<4,at:Date.now()-i});
   });
   const done=TRAININGS.filter(t=>t.d<TODAY()).map(t=>t.d);
-  done.forEach((d,i)=>set(`sessions/${d}`,{status:'done',present:kids.filter((k,j)=>(i+j)%5!==0).map(k=>k[0]),good:i%2?'Leise treten klappt bei fast allen':'Viel Motivation, Team-Flash war super',bad:'Fußwechsel auf kleinen Tritten noch unsicher',next:'Fußwechsel wiederholen',kids:i%2?'Super gekämpft! Nächstes Mal achten wir auf leise Füße.':'Toll gesichert heute, weiter so!'}));
+  const spBase={lena:11.4,mats:9.9,ida:12.6,noah:10.6,frieda:13.4,emil:10.2,jonas:12.1};let wi=0;
+  done.forEach((d,i)=>{const isMi=P(d).getDay()===3;const speed={};if(isMi){kids.forEach(([id],j)=>{if((i+j)%5!==0)speed[id]={t15:Math.round((spBase[id]-wi*0.12+Math.sin(i*1.7+j)*0.45)*100)/100}});wi++}
+  set(`sessions/${d}`,{speed,status:'done',present:kids.filter((k,j)=>(i+j)%5!==0).map(k=>k[0]),good:i%2?'Leise treten klappt bei fast allen':'Viel Motivation, Team-Flash war super',bad:'Fußwechsel auf kleinen Tritten noch unsicher',next:'Fußwechsel wiederholen',kids:i%2?'Super gekämpft! Nächstes Mal achten wir auf leise Füße.':'Toll gesichert heute, weiter so!'})});
   const L=[
     ['2026-11-04','training',4,'Speed-Start geübt, 20 min am Stück geklettert','Startposition klappt schon gut','Nach 15 min waren die Arme dick','Ruhig atmen hilft beim langen Klettern',''],
     ['2026-11-09','training',5,'Füße: leise antreten, Magnet-Tritte','Ich war ganz leise, keiner hat das Glöckchen gehört!','Kleine Tritte im Slab','Erst schauen, dann den Fuß setzen',''],
@@ -175,7 +180,7 @@ function seedDemo(db){
     set(`kids/${id}/state/goals`,{vision:ki===0?'Ich will bei den Kids Masters ins Finale und irgendwann am Fels eine 7a klettern.':ki===1?'Ich will die Speedroute unter 10 Sekunden schaffen.':'',why:ki===0?'Weil Klettern mir das Gefühl gibt, fliegen zu können.':'',
       goals:ki<3?[{id:'g1',txt:'Junior Jam Finale erreichen',disc:'B',kind:'Ergebnis',done:false},{id:'g2',txt:'Heelhook sicher können',disc:'B',kind:'Lernen',done:ki===0},{id:'g3',txt:'Vorstiegsschein machen',disc:'L',kind:'Lernen',done:false}]:[],
       self:{fuss:3+(ki%2),greif:3,eindreh:2+(ki%3),dyn:4-(ki%2),kraft:3,ausd:2+(ki%2),kopf:3-(ki%2),taktik:2},coachRate:ki<2?{fuss:4,greif:3,eindreh:3,dyn:3,kraft:3,ausd:2,kopf:4,taktik:2}:{},
-      focus:ki<4?['taktik','ausd']:[],coachNote:ki===0?'Starke Füße! Jetzt üben wir Routen lesen, damit du im Wettkampf ruhig bleibst.':''});
+      focus:ki<4?['taktik','ausd']:[],who:ki<3?[VISION.who[ki],VISION.who[7]]:[],skills:ki<3?[VISION.skills[ki],VISION.skills[2]]:[],live:ki<2?[VISION.live[0]]:[],notYet:ki<3?[{id:'n1',txt:'einen Heelhook halten',done:0},{id:'n2',txt:'ohne Angst ins Seil fallen',done:ki===0?Date.now()-3e8:0}]:[],coachNote:ki===0?'Starke Füße! Jetzt üben wir Routen lesen, damit du im Wettkampf ruhig bleibst.':''});
     set(`kids/${id}/state/tech`,{levels:{fall:2+(ki%2),fuss1:ki%3===0?3:2,fuss2:1+(ki%2),greif:2,eindreh:1,sichern:2+(ki%2),speed1:1}});
     const cards={};CARDS.filter((c,j)=>(j*3+ki)%7===0&&c.r<3).forEach(c=>cards[c.id]=1+((ki+c.id.length)%3===0?1:0));
     set(`kids/${id}/state/game`,{stamps:{},cards,opened:1,bonus:0,qwins:ki%2});

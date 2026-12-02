@@ -262,3 +262,5 @@ details summary{cursor:pointer;min-height:32px}
 .bnav button{font-size:10.5px}
 .chip.wrap{white-space:normal;font-weight:700}
 .field>small{font-size:14px;margin-top:-4px}
+.fig{position:relative}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}

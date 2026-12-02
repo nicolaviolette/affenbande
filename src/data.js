@@ -345,3 +345,12 @@ const OPT={
  clearn:['Ich kann mit Aufregung umgehen','Auch ein Fehlversuch bringt mich weiter','Mein Training hat sich gelohnt','Ich weiß jetzt, woran ich arbeiten will','Wettkämpfe machen mir Spaß']
 };
 const BORG=['','sehr leicht','leicht','mittel','etwas anstrengend','anstrengend','schwer','schwer','sehr schwer','sehr schwer','maximal'];
+
+/* ===== Vision & Wachstum ===== */
+const VISION={
+ who:['mutig','ausdauernd','ruhig im Wettkampf','eine gute Teampartnerin, ein guter Teampartner','neugierig auf Neues','zuverlässig beim Sichern','kreativ beim Lösen','jemand, der nach Fehlern weitermacht'],
+ skills:['Heel- und Toehooks sicher','Routen lesen und einen Plan machen','im Vorstieg ruhig klippen','stürzen ohne Angst','sauber und leise treten','Dynos und Sprünge','die Speedroute flüssig klettern','selbst Boulder schrauben'],
+ live:['draußen am Fels klettern','mit Freunden zum Wettkampf fahren','eine richtig lange Route bis oben','in einer anderen Halle klettern','Jüngeren etwas beibringen']
+};
+const GOAL_KINDS=[['Lernen','Etwas Neues können','#2f9e6a'],['Kopf & Herz','Mut, Ruhe, Teamgeist','#8a5cd6'],['Leistung','Messbar besser werden','#1f8fd0'],['Ergebnis','Platzierungen und Finals','#e8731c']];
+const GOAL_IDEAS={'Lernen':['Heelhook sicher können','Vorstiegsschein machen','Routen vor dem Klettern lesen'],'Kopf & Herz':['Nach einem Sturz ruhig weiterklettern','Vor dem Wettkampf ruhig atmen','Jedes Training etwas Neues probieren'],'Leistung':['Speed bis Griff 15 schneller als im Herbst','Eine Route im Grad 6 im Vorstieg'],'Ergebnis':['Junior Jam Finale erreichen']};

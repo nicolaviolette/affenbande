@@ -96,14 +96,17 @@ ACT.tkid=el=>{S.tkid=el.dataset.arg;S.tkidTab='tagebuch';render();window.scrollT
 ACT.tback=()=>{S.tkid=null;render()};
 ACT.tkTab=el=>{S.tkidTab=el.dataset.arg;render()};
 function kidDetail(id){const k=S.kids[id];const t=S.tkidTab;const g=goalsOf(id);const lv=techOf(id).levels;const gm=game(id);
-  const tabs=[['tagebuch','Tagebuch','pen'],['ziele','Ziele','target'],['technik','Technik','star'],['stempel','Stempel & Karten','gift'],['profil','Profil','gear']];
+  const tabs=[['tagebuch','Tagebuch','pen'],['ziele','Ziele','target'],['speed','Speed','bolt'],['technik','Technik','star'],['stempel','Stempel & Karten','gift'],['profil','Profil','gear']];
   let b='';
   if(t==='tagebuch'){const es=S.entries[id]||[];b=es.length?`<div class="grid">${es.map(e=>entryHTML(e,id,true)).join('')}</div>`:'<div class="empty">Noch keine Einträge.</div>'}
-  if(t==='ziele')b=`<div class="grid g2"><div class="panel"><h3>Vision</h3><p>${esc(g.vision)||'<span class="muted">noch leer</span>'}</p>${g.why?`<p class="small"><b>Warum:</b> ${esc(g.why)}</p>`:''}<h3>Ziele</h3>${(g.goals||[]).map(x=>`<p>${x.done?'✓':'○'} ${esc(x.txt)} <span class="small muted">${x.disc?DISC[x.disc].n:''} ${esc(x.kind||'')}</span></p>`).join('')||'<p class="muted">keine</p>'}
+  if(t==='ziele')b=`<div class="grid g2"><div class="panel"><h3>Vision</h3><p>${esc(g.vision)||'<span class="muted">noch leer</span>'}</p>${g.why?`<p class="small"><b>Warum:</b> ${esc(g.why)}</p>`:''}<h3>Ziele</h3>${(g.goals||[]).map(x=>`<p>${x.done?'✓':'○'} ${esc(x.txt)} <span class="small muted">${x.disc?DISC[x.disc].n:''} ${esc(x.kind||'')}</span>${x.step?`<br><span class="small">Nächster Schritt: ${esc(x.step)}</span>`:''}</p>`).join('')||'<p class="muted">keine</p>'}
+    <h3>So will ${esc(k.name)} sein · können · erleben</h3><div class="row" style="gap:6px">${[...(g.who||[]),...(g.skills||[]),...(g.live||[])].map(x=>`<span class="chip wrap">${esc(x)}</span>`).join('')||'<span class="muted">noch nichts gewählt</span>'}</div>
+    <h3 style="margin-top:12px">Kann ich noch nicht …</h3>${(g.notYet||[]).map(x=>`<p style="margin:2px 0">${x.done?'✓ kann jetzt':'○ noch nicht'}: ${esc(x.txt)}</p>`).join('')||'<p class="muted">leer</p>'}
     <h3>Fokus</h3><p>${(g.focus||[]).map(a=>AXES.find(x=>x.id===a).n).join(', ')||'<span class="muted">nicht gewählt</span>'}</p>
     <form data-form="coachNote"><label class="field"><span>Nachricht an ${esc(k.name)} (sichtbar unter Ziele)</span><textarea id="cn-t">${esc(g.coachNote||'')}</textarea></label><button class="btn" type="submit">Speichern</button></form></div>
     <div class="panel">${radarSVG(g.self,g.coachRate)}<div class="legend" style="justify-content:center"><span><i style="background:#ff7a1a"></i>Selbsteinschätzung</span><span><i style="background:#1f8fd0"></i>Deine Einschätzung</span></div>
     <h4 style="margin-top:12px">Deine Einschätzung</h4>${AXES.map(a=>`<label class="rate"><b>${a.n}</b><input type="range" min="1" max="5" value="${(g.coachRate||{})[a.id]||3}" data-crate="${a.id}" aria-label="${a.n}"></label>`).join('')}</div></div>`;
+  if(t==='speed')b=speedPanel(id,true);
   if(t==='technik')b=`<div class="panel"><p class="small muted">Der Stand ist für ${esc(k.name)} im Technik-Lexikon sichtbar. „Sitzt sicher“ bringt Stempel.</p><div class="scroll"><table><thead><tr><th>Thema</th><th>Stand</th></tr></thead><tbody>${TECH.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td><div class="seg">${TECH_LEVELS.map((n,i)=>`<button data-act="tlvl" data-arg="${x.id}|${i}" aria-pressed="${(lv[x.id]||0)===i}">${n}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div></div>`;
   if(t==='stempel'){const defs=stampDefs(id);b=`<div class="grid g2"><div class="panel"><h3>${ic('star')} Trainer-Stempel vergeben</h3><div class="stamps">${COACH_STAMPS.map(s=>`<button class="stampc" data-act="giveStamp" data-arg="${s.id}">${stampSVG({...s,k:'Trainerin'},true,80)}<b>${esc(s.n)}</b></button>`).join('')}</div>
     <button class="btn gold" style="margin-top:12px" data-act="giveBonus">${ic('gift')} Extra-Päckchen schenken</button></div>
@@ -166,12 +169,14 @@ function viewEinheiten(){
   <div class="field"><span>Anwesend</span><div class="att">${ids.map(id=>`<label>${kidAv(id,28)}<input type="checkbox" name="ss-p" value="${esc(id)}" ${(s.present||[]).includes(id)?'checked':''}> ${esc(kidName(id))}</label>`).join('')||'<span class="muted">Noch keine Kinder angelegt.</span>'}</div></div>
   <div class="grid g2"><label class="field"><span>Was lief gut</span><textarea id="ss-g">${esc(s.good||'')}</textarea></label><label class="field"><span>Was lief nicht gut</span><textarea id="ss-b">${esc(s.bad||'')}</textarea></label></div>
   <label class="field"><span>Stand & nächstes Mal</span><textarea id="ss-n">${esc(s.next||'')}</textarea></label>
+  ${t.kind==='L'?`<div class="field"><span>Speed: beste Zeit bis Griff 15 (Sekunden)</span><small class="muted">Direkt im Training eintragen, wenn gestoppt wurde. Leer lassen, wenn nicht gemessen. Komma oder Punkt geht beides.</small><div class="att">${ids.map(id=>{const v=(s.speed||{})[id];return `<label style="justify-content:space-between">${kidAv(id,28)}<span style="flex:1">${esc(kidName(id))}</span><input type="text" inputmode="decimal" name="ss-sp" data-kid="${esc(id)}" value="${v&&v.t15?String(v.t15).replace('.',','):''}" placeholder="–" style="width:76px;min-height:38px;padding:6px 8px" aria-label="Zeit ${esc(kidName(id))}"></label>`}).join('')}</div></div>`:''}
   <label class="field"><span>Notiz für die Kinder (erscheint im Gipfelpfad und Kalender)</span><textarea id="ss-k">${esc(s.kids||'')}</textarea></label>
   <button class="btn" type="submit">${ic('check')} Einheit speichern</button></form></div></div>`;
 }
 ACT.unitSel=el=>{S.unit=el.dataset.arg;render()};
 FORMS.session=async f=>{const d=f.dataset.arg;const present=[...f.querySelectorAll('[name=ss-p]:checked')].map(x=>x.value);
-  await save('sessions/'+d,{status:(f.querySelector('[name=ss-st]:checked')||{}).value||'done',present,good:$('#ss-g').value,bad:$('#ss-b').value,next:$('#ss-n').value,kids:$('#ss-k').value,at:Date.now()});toast('Einheit gespeichert.');setTimeout(()=>present.forEach(k=>syncStamps(k)),600)};
+  const speed={};f.querySelectorAll('[name=ss-sp]').forEach(x=>{const n=parseFloat(x.value.replace(',','.'));if(n>0&&n<60)speed[x.dataset.kid]={t15:Math.round(n*100)/100}});
+  await save('sessions/'+d,{speed,status:(f.querySelector('[name=ss-st]:checked')||{}).value||'done',present,good:$('#ss-g').value,bad:$('#ss-b').value,next:$('#ss-n').value,kids:$('#ss-k').value,at:Date.now()});toast('Einheit gespeichert.');setTimeout(()=>present.forEach(k=>syncStamps(k)),600)};
 
 /* Wettkämpfe */
 function viewWettkaempfe(){
