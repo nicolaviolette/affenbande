@@ -256,9 +256,13 @@ const CARDS = [
  {id:'c25',n:'Schneeleopard Lumi',t:'B',r:3,a:'cat',col:['#d7d9dc','#ffffff'],spots:1,st:[8,9,8,8],m:'Heelhook-Hammer',f:'Schneeleoparden springen bis zu 15 Meter weit, ihr langer Schwanz hilft beim Gleichgewicht.'},
  {id:'c26',n:'Gämsenkönigin Gloria',t:'S',r:3,a:'goat',col:['#5a3e2b','#f4e6d0'],horn:'hook',crown:1,st:[7,8,7,9],m:'Fehlerfreier Lauf',f:'Gloria hat noch nie einen Fehlstart gemacht.'},
  {id:'c27',n:'Gipfel-Yeti',t:'A',r:4,a:'yeti',col:['#eef4fb','#9fc7e8'],st:[10,9,10,8],m:'Gipfelsturm',f:'Niemand hat ihn je gesehen, aber in jedem Gipfelbuch steht sein Name.'},
- {id:'c28',n:'Goldener Gipfelaffe',t:'B',r:4,a:'monkey',col:['#e0a400','#fff1b8'],gold:1,st:[10,10,9,9],m:'Perfekter Flash',f:'Der Goldene Gipfelaffe zeigt sich nur denen, die nie aufgeben.'}
+ {id:'c28',n:'Goldener Gipfelaffe',t:'B',r:4,a:'monkey',col:['#e0a400','#fff1b8'],gold:1,st:[10,10,9,9],m:'Perfekter Flash',f:'Der Goldene Gipfelaffe zeigt sich nur denen, die nie aufgeben.'},
+ {id:'c29',n:'Kristall-Steinbock Kasimir',t:'A',r:5,a:'goat',col:['#6fb7e6','#e8f7ff'],horn:'big',crown:1,st:[11,10,10,9],m:'Gletschersprung',f:'Man sagt, seine Hörner sind aus Gletschereis. Er zeigt sich nur denen, die jede Woche ins Tagebuch schreiben.'},
+ {id:'c30',n:'Polarlicht-Leopard Aurora',t:'B',r:5,a:'cat',col:['#24346b','#b8f5e1'],spots:1,st:[10,11,10,10],m:'Nordlicht-Dyno',f:'Ihr Fell leuchtet grün und lila wie das Polarlicht. Sie springt so leise, dass nicht mal der Schnee knirscht.'},
+ {id:'c31',n:'Sonnen-Gibbon Sol',t:'S',r:5,a:'monkey',col:['#ff9f1c','#fff3c4'],gold:1,st:[10,9,10,11],m:'Lichtgeschwindigkeit',f:'Sol ist schneller als ein Sonnenstrahl. Sein Geheimnis: jede Woche ein bisschen besser.'}
 ];
-const RAR = [null,{n:'Gewöhnlich',w:68},{n:'Selten',w:23},{n:'Episch',w:8},{n:'Legendär',w:1}];
+const RAR = [null,{n:'Gewöhnlich',w:66},{n:'Selten',w:24},{n:'Episch',w:7.5},{n:'Legendär',w:2},{n:'Mythisch',w:.5}];
+const RAR_SPECIAL = [0,0,45,37,14,4]; /* Gipfel-Booster: nur 2 Sterne und mehr */
 const TYPES = {B:{n:'Boulder',c:'#ff7a1a',bg:['#ffb067','#ff7a1a']},L:{n:'Lead',c:'#1f8fd0',bg:['#8fd1ff','#1f8fd0']},S:{n:'Speed',c:'#e63946',bg:['#ff9aa2','#e63946']},A:{n:'Alpin',c:'#5b6fd6',bg:['#c3cdfb','#5b6fd6']}};
 const STATN = ['Kraft','Technik','Mut','Tempo'];
 
@@ -300,6 +304,7 @@ const STAMPS = [
  {id:'tr1',n:'Tauschhandel',k:'Freunde',p:1,ico:'swap',d:'Deinen ersten Kartentausch gemacht.',test:c=>c.trades>=1},
  {id:'k10',n:'Sammler',k:'Karten',p:1,ico:'cards',d:'10 verschiedene Karten.',test:c=>c.unique>=10},
  {id:'k20',n:'Großsammler',k:'Karten',p:2,ico:'cards',d:'20 verschiedene Karten.',test:c=>c.unique>=20},
+ {id:'gq',n:'Durchdachtes Ziel',k:'Ziele',p:2,ico:'target',d:'Ein Ziel mit deinem nächsten Schritt dafür eingetragen.',test:c=>c.goodGoals>=1},
  {id:'kall',n:'Komplettes Album',k:'Karten',p:3,ico:'crown',d:'Alle Karten gesammelt!',test:c=>c.unique>=CARDS.length}
 ];
 /* Trainer-Stempel, die die Trainerin von Hand vergibt */

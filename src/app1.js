@@ -124,13 +124,25 @@ function stampCtx(kid){
     comps:comps.length,compDiscs:discs.size,friends:S.friends.filter(f=>f.status==='ok'&&(f.a===kid||f.b===kid)).length,
     trades:S.trades.filter(t=>t.status==='accepted'&&(t.from===kid||t.to===kid)).length,
     unique:Object.values(gm.cards).filter(n=>n>0).length,qwins:gm.qwins||0,
-    speedN:Object.values(S.sessions).filter(x=>x.speed&&x.speed[kid]&&x.speed[kid].t15>0).length,notYetDone:(g.notYet||[]).filter(x=>x.done).length};
+    goodGoals:(g.goals||[]).filter(x=>(x.step||'').trim().length>3).length,speedN:Object.values(S.sessions).filter(x=>x.speed&&x.speed[kid]&&x.speed[kid].t15>0).length,notYetDone:(g.notYet||[]).filter(x=>x.done).length};
 }
 function stampDefs(kid){
   const gm=game(kid);const extra=Object.entries(gm.stamps).filter(([id])=>/^(m_|ch_)/.test(id)).map(([id,v])=>({id,n:v.n,k:v.k||'Trainerin',ico:v.ico||'star',p:v.p||1,d:v.d||'',manual:1}));
   return [...STAMPS,...extra];
 }
 const PACK_COST=2,PACK_SIZE=2;
+const PROG={e1:['entries',1,'Tagebuch-Eintrag','Tagebuch-Einträge'],e5:['entries',5,'Tagebuch-Eintrag','Tagebuch-Einträge'],e10:['entries',10,'Tagebuch-Eintrag','Tagebuch-Einträge'],e25:['entries',25,'Tagebuch-Eintrag','Tagebuch-Einträge'],e50:['entries',50,'Tagebuch-Eintrag','Tagebuch-Einträge'],
+ l3:['learned',3,'Eintrag mit „gelernt“','Einträge mit „gelernt“'],l10:['learned',10,'Eintrag mit „gelernt“','Einträge mit „gelernt“'],g3:['goals',3,'Ziel','Ziele'],gd1:['goalsDone',1,'erreichtes Ziel','erreichte Ziele'],gd3:['goalsDone',3,'erreichtes Ziel','erreichte Ziele'],
+ gq:['goodGoals',1,'Ziel mit nächstem Schritt','Ziele mit nächstem Schritt'],sw:['focus',2,'Fokus-Feld','Fokus-Felder'],a5:['att',5,'Training','Trainings'],a15:['att',15,'Training','Trainings'],a30:['att',30,'Training','Trainings'],a60:['att',60,'Training','Trainings'],
+ s4:['streak',4,'Training am Stück','Trainings am Stück'],s10:['streak',10,'Training am Stück','Trainings am Stück'],t1:['techSafe',1,'sichere Technik','sichere Techniken'],t5:['techSafe',5,'sichere Technik','sichere Techniken'],
+ w1:['comps',1,'Wettkampf-Eintrag','Wettkampf-Einträge'],w3:['comps',3,'Wettkampf-Eintrag','Wettkampf-Einträge'],f1:['friends',1,'Kletterfreund','Kletterfreunde'],f3:['friends',3,'Kletterfreund','Kletterfreunde'],
+ k10:['unique',10,'Karte','verschiedene Karten'],k20:['unique',20,'Karte','verschiedene Karten'],q1:['qwins',1,'Quartett-Sieg','Quartett-Siege'],sp5:['speedN',5,'gestoppte Speed-Zeit','gestoppte Speed-Zeiten'],ny1:['notYetDone',1,'geknacktes Noch-nicht','geknackte Noch-nichts']};
+function nextStamps(kid,n=4){const c=stampCtx(kid);const gm=game(kid);return STAMPS.filter(s=>!gm.stamps[s.id]&&PROG[s.id]).map(s=>{const [k,goal,one,many]=PROG[s.id];const cur=Math.min(goal,c[k]||0);const left=goal-cur;return{s,cur,goal,left,txt:`Noch ${left} ${left===1?one:many}`}}).filter(x=>x.left>0).sort((a,b)=>a.left/a.goal-b.left/b.goal||a.left-b.left).slice(0,n)}
+const mondayOf=d=>{const x=P(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return iso(x)};
+function weekRun(kid){const wk=new Set((S.entries[kid]||[]).filter(e=>e.type==='training').map(e=>mondayOf(e.date)));const today=TODAY(),thisW=mondayOf(today);
+  const weeks=[...new Set(TRAININGS.filter(t=>t.d<=today).map(t=>mondayOf(t.d)))];let run=0,earned=0;
+  weeks.forEach(w=>{if(wk.has(w)){run++;if(run%4===0)earned++}else if(w!==thisW)run=0});return{run:run%4,earned,thisWeek:wk.has(thisW)}}
+const specialAvail=kid=>Math.max(0,weekRun(kid).earned-(game(kid).specialOpened||0));
 const crystals=kid=>{const gm=game(kid);return Object.values(gm.stamps).reduce((a,s)=>a+(s.p||0),0)+(gm.bonus||0)*PACK_COST};
 const packsAvail=kid=>Math.max(0,Math.floor(crystals(kid)/PACK_COST)-(game(kid).opened||0));
 const crystalsLeft=kid=>{const c=crystals(kid)-(game(kid).opened||0)*PACK_COST;return c<0?0:c%PACK_COST};
@@ -143,16 +155,16 @@ async function syncStamps(kid,announce){
   try{await save(`kids/${kid}/state/game`,{...gm,stamps});if(announce)celebrate(fresh)}catch(e){}
   syncing[kid]=0;
 }
-function drawCard(owned){
-  let roll=Math.random()*100,r=1,acc=0;for(let i=4;i>=1;i--){acc+=RAR[i].w;if(roll<acc){r=i;break}}
+function drawCard(owned,special){
+  const W=special?RAR_SPECIAL:RAR.map(x=>x?x.w:0);const tot=W.reduce((a,b)=>a+b,0);let roll=Math.random()*tot,r=1,acc=0;for(let i=5;i>=1;i--){acc+=W[i];if(roll<acc){r=i;break}}
   const pool=CARDS.filter(c=>c.r===r);let pick=pool[Math.floor(Math.random()*pool.length)];
   return pick;
 }
-async function openPack(kid){
-  if(packsAvail(kid)<1)return [];
+async function openPack(kid,special){
+  if(special?specialAvail(kid)<1:packsAvail(kid)<1)return [];
   const gm=game(kid);const cards={...gm.cards};const got=[];
-  for(let i=0;i<PACK_SIZE;i++){const c=drawCard(cards);got.push({id:c.id,isNew:!cards[c.id]});cards[c.id]=(cards[c.id]||0)+1}
-  await save(`kids/${kid}/state/game`,{...gm,cards,opened:(gm.opened||0)+1});
+  for(let i=0;i<PACK_SIZE;i++){const c=drawCard(cards,special);got.push({id:c.id,isNew:!cards[c.id]});cards[c.id]=(cards[c.id]||0)+1}
+  await save(`kids/${kid}/state/game`,special?{...gm,cards,specialOpened:(gm.specialOpened||0)+1}:{...gm,cards,opened:(gm.opened||0)+1});
   return got;
 }
 
@@ -175,7 +187,7 @@ function seedDemo(db){
     ['2026-11-23','training',4,'Sticky Fingers, 20 Boulder in 20 min','Ich habe 17 Boulder geschafft','Sloper sind schwer','Beim Sloper den Arm lang lassen',''],
     ['2026-11-30','training',5,'Ohne Hände klettern, Flags, Drop knee','Drop knee am gelben Boulder!','Outside Flag fühlt sich komisch an','Bauchnabel über die Zehen','']];
   kids.forEach(([id],ki)=>{
-    L.forEach((e,i)=>{if((i+ki)%4===3)return;set(`kids/${id}/entries/e${i}`,{type:e[1],date:e[0],mood:Math.max(1,Math.min(5,e[2]-(ki%3===2?1:0))),energy:3+(i%3),did:e[3],good:e[4],hard:e[5],learned:e[6],boulders:10+i*2+ki,hardest:(trainingOn(e[0])||{}).kind==='B'?['Fb 4','Fb 4+','Fb 5','Fb 5+','Fb 6A'][Math.min(4,i)]:['UIAA 5-','UIAA 5','UIAA 5+','UIAA 6-','UIAA 6'][Math.min(4,i)],goodC:[OPT.good[i%OPT.good.length]],hardC:[OPT.hard[(i+ki)%OPT.hard.length]],learnC:[OPT.learn[(i+ki)%OPT.learn.length]],borg:4+(i%3),pain:ki===3&&i===4?['Finger']:[],at:Date.now()-(10-i)*1e8,
+    L.forEach((e,i)=>{if((i+ki)%4===3&&ki!==3)return;set(`kids/${id}/entries/e${i}`,{type:e[1],date:e[0],mood:Math.max(1,Math.min(5,e[2]-(ki%3===2?1:0))),energy:3+(i%3),did:e[3],good:e[4],hard:e[5],learned:e[6],boulders:10+i*2+ki,hardest:(trainingOn(e[0])||{}).kind==='B'?['Fb 4','Fb 4+','Fb 5','Fb 5+','Fb 6A'][Math.min(4,i)]:['UIAA 5-','UIAA 5','UIAA 5+','UIAA 6-','UIAA 6'][Math.min(4,i)],goodC:[OPT.good[i%OPT.good.length]],hardC:[OPT.hard[(i+ki)%OPT.hard.length]],learnC:[OPT.learn[(i+ki)%OPT.learn.length]],borg:4+(i%3),pain:ki===3&&i===4?['Finger']:[],at:Date.now()-(10-i)*1e8,
       coach:i===1&&ki<3?{text:'Richtig gut beobachtet! Leise Füße sind dein Superpower.',at:Date.now()-5e7}:null})});
     set(`kids/${id}/state/goals`,{vision:ki===0?'Ich will bei den Kids Masters ins Finale und irgendwann am Fels eine 7a klettern.':ki===1?'Ich will die Speedroute unter 10 Sekunden schaffen.':'',why:ki===0?'Weil Klettern mir das Gefühl gibt, fliegen zu können.':'',
       goals:ki<3?[{id:'g1',txt:'Junior Jam Finale erreichen',disc:'B',kind:'Ergebnis',done:false},{id:'g2',txt:'Heelhook sicher können',disc:'B',kind:'Lernen',done:ki===0},{id:'g3',txt:'Vorstiegsschein machen',disc:'L',kind:'Lernen',done:false}]:[],

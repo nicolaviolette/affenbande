@@ -270,6 +270,9 @@ details summary{cursor:pointer;min-height:32px}
 .field>small{font-size:14px;margin-top:-4px}
 .fig{position:relative}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.card[data-r="5"] .card-in{border:5px solid transparent;background:linear-gradient(135deg,#fff,#f3eaff 45%,#e6fbff) padding-box,conic-gradient(#ff6fb5,#ffc93c,#2f9e6a,#1f8fd0,#8a5cd6,#ff6fb5) border-box;box-shadow:0 0 0 2px #fff,0 4px 0 rgba(0,0,0,.18)}
+.card[data-r="5"] .stars{color:#8a5cd6}
+.pack.special{background:linear-gradient(160deg,#8a5cd6,#ff6fb5 55%,#ffc93c)}
 
 </style></head><body>
 <header class="top" id="top"></header>
@@ -536,9 +539,13 @@ const CARDS = [
  {id:'c25',n:'Schneeleopard Lumi',t:'B',r:3,a:'cat',col:['#d7d9dc','#ffffff'],spots:1,st:[8,9,8,8],m:'Heelhook-Hammer',f:'Schneeleoparden springen bis zu 15 Meter weit, ihr langer Schwanz hilft beim Gleichgewicht.'},
  {id:'c26',n:'Gämsenkönigin Gloria',t:'S',r:3,a:'goat',col:['#5a3e2b','#f4e6d0'],horn:'hook',crown:1,st:[7,8,7,9],m:'Fehlerfreier Lauf',f:'Gloria hat noch nie einen Fehlstart gemacht.'},
  {id:'c27',n:'Gipfel-Yeti',t:'A',r:4,a:'yeti',col:['#eef4fb','#9fc7e8'],st:[10,9,10,8],m:'Gipfelsturm',f:'Niemand hat ihn je gesehen, aber in jedem Gipfelbuch steht sein Name.'},
- {id:'c28',n:'Goldener Gipfelaffe',t:'B',r:4,a:'monkey',col:['#e0a400','#fff1b8'],gold:1,st:[10,10,9,9],m:'Perfekter Flash',f:'Der Goldene Gipfelaffe zeigt sich nur denen, die nie aufgeben.'}
+ {id:'c28',n:'Goldener Gipfelaffe',t:'B',r:4,a:'monkey',col:['#e0a400','#fff1b8'],gold:1,st:[10,10,9,9],m:'Perfekter Flash',f:'Der Goldene Gipfelaffe zeigt sich nur denen, die nie aufgeben.'},
+ {id:'c29',n:'Kristall-Steinbock Kasimir',t:'A',r:5,a:'goat',col:['#6fb7e6','#e8f7ff'],horn:'big',crown:1,st:[11,10,10,9],m:'Gletschersprung',f:'Man sagt, seine Hörner sind aus Gletschereis. Er zeigt sich nur denen, die jede Woche ins Tagebuch schreiben.'},
+ {id:'c30',n:'Polarlicht-Leopard Aurora',t:'B',r:5,a:'cat',col:['#24346b','#b8f5e1'],spots:1,st:[10,11,10,10],m:'Nordlicht-Dyno',f:'Ihr Fell leuchtet grün und lila wie das Polarlicht. Sie springt so leise, dass nicht mal der Schnee knirscht.'},
+ {id:'c31',n:'Sonnen-Gibbon Sol',t:'S',r:5,a:'monkey',col:['#ff9f1c','#fff3c4'],gold:1,st:[10,9,10,11],m:'Lichtgeschwindigkeit',f:'Sol ist schneller als ein Sonnenstrahl. Sein Geheimnis: jede Woche ein bisschen besser.'}
 ];
-const RAR = [null,{n:'Gewöhnlich',w:68},{n:'Selten',w:23},{n:'Episch',w:8},{n:'Legendär',w:1}];
+const RAR = [null,{n:'Gewöhnlich',w:66},{n:'Selten',w:24},{n:'Episch',w:7.5},{n:'Legendär',w:2},{n:'Mythisch',w:.5}];
+const RAR_SPECIAL = [0,0,45,37,14,4]; /* Gipfel-Booster: nur 2 Sterne und mehr */
 const TYPES = {B:{n:'Boulder',c:'#ff7a1a',bg:['#ffb067','#ff7a1a']},L:{n:'Lead',c:'#1f8fd0',bg:['#8fd1ff','#1f8fd0']},S:{n:'Speed',c:'#e63946',bg:['#ff9aa2','#e63946']},A:{n:'Alpin',c:'#5b6fd6',bg:['#c3cdfb','#5b6fd6']}};
 const STATN = ['Kraft','Technik','Mut','Tempo'];
 
@@ -580,6 +587,7 @@ const STAMPS = [
  {id:'tr1',n:'Tauschhandel',k:'Freunde',p:1,ico:'swap',d:'Deinen ersten Kartentausch gemacht.',test:c=>c.trades>=1},
  {id:'k10',n:'Sammler',k:'Karten',p:1,ico:'cards',d:'10 verschiedene Karten.',test:c=>c.unique>=10},
  {id:'k20',n:'Großsammler',k:'Karten',p:2,ico:'cards',d:'20 verschiedene Karten.',test:c=>c.unique>=20},
+ {id:'gq',n:'Durchdachtes Ziel',k:'Ziele',p:2,ico:'target',d:'Ein Ziel mit deinem nächsten Schritt dafür eingetragen.',test:c=>c.goodGoals>=1},
  {id:'kall',n:'Komplettes Album',k:'Karten',p:3,ico:'crown',d:'Alle Karten gesammelt!',test:c=>c.unique>=CARDS.length}
 ];
 /* Trainer-Stempel, die die Trainerin von Hand vergibt */
@@ -985,13 +993,25 @@ function stampCtx(kid){
     comps:comps.length,compDiscs:discs.size,friends:S.friends.filter(f=>f.status==='ok'&&(f.a===kid||f.b===kid)).length,
     trades:S.trades.filter(t=>t.status==='accepted'&&(t.from===kid||t.to===kid)).length,
     unique:Object.values(gm.cards).filter(n=>n>0).length,qwins:gm.qwins||0,
-    speedN:Object.values(S.sessions).filter(x=>x.speed&&x.speed[kid]&&x.speed[kid].t15>0).length,notYetDone:(g.notYet||[]).filter(x=>x.done).length};
+    goodGoals:(g.goals||[]).filter(x=>(x.step||'').trim().length>3).length,speedN:Object.values(S.sessions).filter(x=>x.speed&&x.speed[kid]&&x.speed[kid].t15>0).length,notYetDone:(g.notYet||[]).filter(x=>x.done).length};
 }
 function stampDefs(kid){
   const gm=game(kid);const extra=Object.entries(gm.stamps).filter(([id])=>/^(m_|ch_)/.test(id)).map(([id,v])=>({id,n:v.n,k:v.k||'Trainerin',ico:v.ico||'star',p:v.p||1,d:v.d||'',manual:1}));
   return [...STAMPS,...extra];
 }
 const PACK_COST=2,PACK_SIZE=2;
+const PROG={e1:['entries',1,'Tagebuch-Eintrag','Tagebuch-Einträge'],e5:['entries',5,'Tagebuch-Eintrag','Tagebuch-Einträge'],e10:['entries',10,'Tagebuch-Eintrag','Tagebuch-Einträge'],e25:['entries',25,'Tagebuch-Eintrag','Tagebuch-Einträge'],e50:['entries',50,'Tagebuch-Eintrag','Tagebuch-Einträge'],
+ l3:['learned',3,'Eintrag mit „gelernt“','Einträge mit „gelernt“'],l10:['learned',10,'Eintrag mit „gelernt“','Einträge mit „gelernt“'],g3:['goals',3,'Ziel','Ziele'],gd1:['goalsDone',1,'erreichtes Ziel','erreichte Ziele'],gd3:['goalsDone',3,'erreichtes Ziel','erreichte Ziele'],
+ gq:['goodGoals',1,'Ziel mit nächstem Schritt','Ziele mit nächstem Schritt'],sw:['focus',2,'Fokus-Feld','Fokus-Felder'],a5:['att',5,'Training','Trainings'],a15:['att',15,'Training','Trainings'],a30:['att',30,'Training','Trainings'],a60:['att',60,'Training','Trainings'],
+ s4:['streak',4,'Training am Stück','Trainings am Stück'],s10:['streak',10,'Training am Stück','Trainings am Stück'],t1:['techSafe',1,'sichere Technik','sichere Techniken'],t5:['techSafe',5,'sichere Technik','sichere Techniken'],
+ w1:['comps',1,'Wettkampf-Eintrag','Wettkampf-Einträge'],w3:['comps',3,'Wettkampf-Eintrag','Wettkampf-Einträge'],f1:['friends',1,'Kletterfreund','Kletterfreunde'],f3:['friends',3,'Kletterfreund','Kletterfreunde'],
+ k10:['unique',10,'Karte','verschiedene Karten'],k20:['unique',20,'Karte','verschiedene Karten'],q1:['qwins',1,'Quartett-Sieg','Quartett-Siege'],sp5:['speedN',5,'gestoppte Speed-Zeit','gestoppte Speed-Zeiten'],ny1:['notYetDone',1,'geknacktes Noch-nicht','geknackte Noch-nichts']};
+function nextStamps(kid,n=4){const c=stampCtx(kid);const gm=game(kid);return STAMPS.filter(s=>!gm.stamps[s.id]&&PROG[s.id]).map(s=>{const [k,goal,one,many]=PROG[s.id];const cur=Math.min(goal,c[k]||0);const left=goal-cur;return{s,cur,goal,left,txt:`Noch ${left} ${left===1?one:many}`}}).filter(x=>x.left>0).sort((a,b)=>a.left/a.goal-b.left/b.goal||a.left-b.left).slice(0,n)}
+const mondayOf=d=>{const x=P(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return iso(x)};
+function weekRun(kid){const wk=new Set((S.entries[kid]||[]).filter(e=>e.type==='training').map(e=>mondayOf(e.date)));const today=TODAY(),thisW=mondayOf(today);
+  const weeks=[...new Set(TRAININGS.filter(t=>t.d<=today).map(t=>mondayOf(t.d)))];let run=0,earned=0;
+  weeks.forEach(w=>{if(wk.has(w)){run++;if(run%4===0)earned++}else if(w!==thisW)run=0});return{run:run%4,earned,thisWeek:wk.has(thisW)}}
+const specialAvail=kid=>Math.max(0,weekRun(kid).earned-(game(kid).specialOpened||0));
 const crystals=kid=>{const gm=game(kid);return Object.values(gm.stamps).reduce((a,s)=>a+(s.p||0),0)+(gm.bonus||0)*PACK_COST};
 const packsAvail=kid=>Math.max(0,Math.floor(crystals(kid)/PACK_COST)-(game(kid).opened||0));
 const crystalsLeft=kid=>{const c=crystals(kid)-(game(kid).opened||0)*PACK_COST;return c<0?0:c%PACK_COST};
@@ -1004,16 +1024,16 @@ async function syncStamps(kid,announce){
   try{await save(`kids/${kid}/state/game`,{...gm,stamps});if(announce)celebrate(fresh)}catch(e){}
   syncing[kid]=0;
 }
-function drawCard(owned){
-  let roll=Math.random()*100,r=1,acc=0;for(let i=4;i>=1;i--){acc+=RAR[i].w;if(roll<acc){r=i;break}}
+function drawCard(owned,special){
+  const W=special?RAR_SPECIAL:RAR.map(x=>x?x.w:0);const tot=W.reduce((a,b)=>a+b,0);let roll=Math.random()*tot,r=1,acc=0;for(let i=5;i>=1;i--){acc+=W[i];if(roll<acc){r=i;break}}
   const pool=CARDS.filter(c=>c.r===r);let pick=pool[Math.floor(Math.random()*pool.length)];
   return pick;
 }
-async function openPack(kid){
-  if(packsAvail(kid)<1)return [];
+async function openPack(kid,special){
+  if(special?specialAvail(kid)<1:packsAvail(kid)<1)return [];
   const gm=game(kid);const cards={...gm.cards};const got=[];
-  for(let i=0;i<PACK_SIZE;i++){const c=drawCard(cards);got.push({id:c.id,isNew:!cards[c.id]});cards[c.id]=(cards[c.id]||0)+1}
-  await save(`kids/${kid}/state/game`,{...gm,cards,opened:(gm.opened||0)+1});
+  for(let i=0;i<PACK_SIZE;i++){const c=drawCard(cards,special);got.push({id:c.id,isNew:!cards[c.id]});cards[c.id]=(cards[c.id]||0)+1}
+  await save(`kids/${kid}/state/game`,special?{...gm,cards,specialOpened:(gm.specialOpened||0)+1}:{...gm,cards,opened:(gm.opened||0)+1});
   return got;
 }
 
@@ -1036,7 +1056,7 @@ function seedDemo(db){
     ['2026-11-23','training',4,'Sticky Fingers, 20 Boulder in 20 min','Ich habe 17 Boulder geschafft','Sloper sind schwer','Beim Sloper den Arm lang lassen',''],
     ['2026-11-30','training',5,'Ohne Hände klettern, Flags, Drop knee','Drop knee am gelben Boulder!','Outside Flag fühlt sich komisch an','Bauchnabel über die Zehen','']];
   kids.forEach(([id],ki)=>{
-    L.forEach((e,i)=>{if((i+ki)%4===3)return;set(`kids/${id}/entries/e${i}`,{type:e[1],date:e[0],mood:Math.max(1,Math.min(5,e[2]-(ki%3===2?1:0))),energy:3+(i%3),did:e[3],good:e[4],hard:e[5],learned:e[6],boulders:10+i*2+ki,hardest:(trainingOn(e[0])||{}).kind==='B'?['Fb 4','Fb 4+','Fb 5','Fb 5+','Fb 6A'][Math.min(4,i)]:['UIAA 5-','UIAA 5','UIAA 5+','UIAA 6-','UIAA 6'][Math.min(4,i)],goodC:[OPT.good[i%OPT.good.length]],hardC:[OPT.hard[(i+ki)%OPT.hard.length]],learnC:[OPT.learn[(i+ki)%OPT.learn.length]],borg:4+(i%3),pain:ki===3&&i===4?['Finger']:[],at:Date.now()-(10-i)*1e8,
+    L.forEach((e,i)=>{if((i+ki)%4===3&&ki!==3)return;set(`kids/${id}/entries/e${i}`,{type:e[1],date:e[0],mood:Math.max(1,Math.min(5,e[2]-(ki%3===2?1:0))),energy:3+(i%3),did:e[3],good:e[4],hard:e[5],learned:e[6],boulders:10+i*2+ki,hardest:(trainingOn(e[0])||{}).kind==='B'?['Fb 4','Fb 4+','Fb 5','Fb 5+','Fb 6A'][Math.min(4,i)]:['UIAA 5-','UIAA 5','UIAA 5+','UIAA 6-','UIAA 6'][Math.min(4,i)],goodC:[OPT.good[i%OPT.good.length]],hardC:[OPT.hard[(i+ki)%OPT.hard.length]],learnC:[OPT.learn[(i+ki)%OPT.learn.length]],borg:4+(i%3),pain:ki===3&&i===4?['Finger']:[],at:Date.now()-(10-i)*1e8,
       coach:i===1&&ki<3?{text:'Richtig gut beobachtet! Leise Füße sind dein Superpower.',at:Date.now()-5e7}:null})});
     set(`kids/${id}/state/goals`,{vision:ki===0?'Ich will bei den Kids Masters ins Finale und irgendwann am Fels eine 7a klettern.':ki===1?'Ich will die Speedroute unter 10 Sekunden schaffen.':'',why:ki===0?'Weil Klettern mir das Gefühl gibt, fliegen zu können.':'',
       goals:ki<3?[{id:'g1',txt:'Junior Jam Finale erreichen',disc:'B',kind:'Ergebnis',done:false},{id:'g2',txt:'Heelhook sicher können',disc:'B',kind:'Lernen',done:ki===0},{id:'g3',txt:'Vorstiegsschein machen',disc:'L',kind:'Lernen',done:false}]:[],
@@ -1154,6 +1174,14 @@ ACT.logout=()=>{S.me=null;try{sessionStorage.removeItem('kt_me')}catch(e){}go(''
 
 /* ---------- Basislager ---------- */
 function typeChip(t){const m={'Belastung':'load','Entlastung':'easy','Wettkampfwoche':'comp','Letzte harte Woche':'hard','Ferien':'fer','Übergang':'easy'};return t?`<span class="chip ${m[t]||''}">${esc(t)}</span>`:''}
+function rewardsBox(id,compact){const cl=crystalsLeft(id),packs=packsAvail(id),sp=specialAvail(id),wr=weekRun(id);const nx=nextStamps(id,compact?2:4);
+  return `<div class="panel stampbook"><h3>${ic('gift')} So verdienst du Päckchen</h3>
+  <div class="spread small"><b>Kristalle fürs nächste Päckchen</b><span>${cl} von ${PACK_COST}</span></div><div class="bar" style="margin:4px 0 10px"><i style="width:${cl/PACK_COST*100}%;background:var(--lead)"></i></div>
+  <ul class="list small">${nx.map(x=>`<li style="align-items:center"><span style="flex:1"><b>${esc(x.s.n)}</b>: ${esc(x.txt)}</span><span class="chip">+${x.s.p} ${x.s.p===1?'Kristall':'Kristalle'}</span></li>`).join('')||'<li class="muted">Alle Meilensteine geschafft!</li>'}</ul>
+  <h4 style="margin-top:14px">Gipfel-Booster: 4 Wochen am Stück</h4>
+  <div class="row" style="gap:6px;margin:4px 0">${[0,1,2,3].map(i=>`<span title="Woche ${i+1}" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;${i<wr.run?'background:var(--gold);color:#3a2a00':'border:2px dashed var(--line);color:var(--muted)'}">${i+1}</span>`).join('')}<span class="small" style="margin-left:6px">${wr.run} von 4 Wochen</span></div>
+  <p class="small" style="margin:4px 0 0">Schreib in jeder Trainingswoche mindestens einen Eintrag. Nach 4 Wochen gibt es einen Gipfel-Booster mit viel höherer Chance auf 3-, 4- und 5-Sterne-Karten. Ferienwochen zählen nicht mit. ${wr.thisWeek?'<b>Diese Woche hast du schon.</b>':'<b>Diese Woche fehlt noch ein Eintrag.</b>'}</p>
+  <div class="row" style="margin-top:12px">${packs>0?`<button class="btn gold" data-act="openPackUI">${ic('gift')} ${packs} Päckchen öffnen</button>`:''}${sp>0?`<button class="btn gold" data-act="openPackUI" data-arg="special" style="background:linear-gradient(135deg,#ffc93c,#ff6fb5,#8a5cd6);color:#fff;border-color:#8a5cd6">${ic('star')} ${sp} Gipfel-Booster öffnen</button>`:''}</div></div>`}
 function viewBasis(){
   const id=me();const k=S.kids[id];if(!k)return '';
   const nt=nextTraining();const lt=lastTraining();const es=S.entries[id]||[];
@@ -1175,8 +1203,8 @@ function viewBasis(){
      <button class="btn sm ghost" style="margin-top:10px" data-act="packliste">${ic('check',16)} Packliste</button></div>
    <div class="panel"><h3>${ic('target')} Mein Fokus</h3>${(g.focus||[]).length?(g.focus||[]).map(a=>{const ax=AXES.find(x=>x.id===a);const tp=TECH.find(t=>t.id===(AXIS_TIPS[a]||[])[0]);return `<div style="margin-bottom:10px"><b>${ax?ax.n:a}</b>${tp?`<br><span class="small">Übung: ${esc(tp.drills[0])}</span>`:''}</div>`}).join(''):`<p>Wähle 2 Dinge, die du besser machen willst.</p><button class="btn sm" data-act="go" data-arg="ziele">Fokus wählen</button>`}
      ${g.vision?`<p class="small muted" style="margin-top:8px">Mein Gipfel: „${esc(g.vision)}“</p>`:''}</div>
-   <div class="panel stampbook"><h3>${ic('star')} Stempelheft</h3><p><b>${earned.length}</b> von ${defs.length} Stempeln</p><div class="row">${earned.slice(-3).map(s=>stampSVG(s,true,64)).join('')||'<span class="muted">Noch keine. Schreib deinen ersten Eintrag!</span>'}</div>
-     ${packs>0?`<button class="btn gold" style="margin-top:12px" data-act="openPackUI">${ic('gift')} ${packs} ${packs===1?'Päckchen':'Päckchen'} öffnen!</button>`:`<p class="small muted" style="margin-top:10px">Stempel bringen Kristalle. Für 2 Kristalle gibt es ein Kartenpäckchen (${crystalsLeft(id)} von 2).</p>`}</div>
+   <div class="panel"><h3>${ic('star')} Stempelheft</h3><p><b>${earned.length}</b> von ${defs.length} Stempeln</p><div class="row">${earned.slice(-3).map(s=>stampSVG(s,true,64)).join('')||'<span class="muted">Noch keine. Schreib deinen ersten Eintrag!</span>'}</div><button class="btn sm ghost" style="margin-top:10px" data-act="samTab" data-arg="stempel">Zum Stempelheft</button></div>
+   ${rewardsBox(id,true)}
    <div class="panel"><h3>${ic('bolt')} Challenge</h3>${chs.length?chs.map(([cid,c])=>`<div style="margin-bottom:10px"><b>${esc(c.title)}</b><br><span class="small">${esc(c.desc)}</span><br><span class="small muted">bis ${fmt(c.to)}</span> ${(c.done||{})[id]?'<span class="chip easy">geschafft</span>':'<span class="chip">offen</span>'}</div>`).join(''):'<p class="muted">Gerade keine Challenge. Deine Trainerin denkt sich bestimmt bald eine aus!</p>'}</div>
    <div class="panel"><h3>${ic('rope')} Post für dich</h3>${notes.map(e=>`<div class="coachnote">${avatar('monkey','#ffc93c',36)}<div><b>Trainerin</b> zu ${fmt(e.date)}:<br>${esc(e.coach.text)}</div></div>`).join('')}
      ${reqs.map(f=>`<p>${kidAv(f.from,28)} <b>${esc(kidName(f.from))}</b> möchte mit dir befreundet sein. <button class="btn sm" data-act="friendOk" data-arg="${esc(f.id)}">Annehmen</button></p>`).join('')}
@@ -1455,9 +1483,10 @@ function viewSammeln(){
   const tabs=[['karten','Karten','cards'],['stempel','Stempelheft','star'],['freunde','Freunde & Tauschen','rope'],['quartett','Quartett','bolt']];
   let body='';
   if(tab==='karten'){const uniq=Object.values(gm.cards).filter(n=>n>0).length;
-    body=`<div class="grid g2" style="align-items:center;margin-bottom:18px"><div class="panel stampbook"><h3>${ic('gift')} Kartenpäckchen</h3><p>Stempel bringen Kristalle. Für 2 Kristalle gibt es ein Päckchen mit 2 Gipfelkarten (du hast ${crystalsLeft(id)} von 2 für das nächste). Seltene Karten haben einen silbernen, epische einen lila und legendäre einen goldenen Rahmen.</p>
-     ${packs>0?`<button class="btn gold" data-act="openPackUI">${ic('gift')} ${packs} Päckchen öffnen</button>`:'<p class="muted">Gerade kein Päckchen. Sammle Stempel!</p>'}</div>
-     <div class="panel"><h3>${ic('cards')} Mein Album</h3><p><b>${uniq}</b> von ${CARDS.length} Karten</p><div class="bar"><i style="width:${uniq/CARDS.length*100}%;background:var(--gold)"></i></div><p class="small muted" style="margin-top:8px">Doppelte Karten kannst du mit Freunden tauschen.</p></div></div>
+    body=`<div class="grid g2" style="align-items:start;margin-bottom:18px">${rewardsBox(id,false)}
+     <div class="panel"><h3>${ic('cards')} Mein Album</h3><p><b>${uniq}</b> von ${CARDS.length} Karten</p><div class="bar"><i style="width:${uniq/CARDS.length*100}%;background:var(--gold)"></i></div>
+     <ul class="list small" style="margin-top:12px">${RAR.slice(1).map((r,i)=>{const n=CARDS.filter(c=>c.r===i+1);return `<li style="align-items:center"><span class="stars" style="min-width:5.5em">${'★'.repeat(i+1)}</span><span style="flex:1">${r.n}</span><b>${n.filter(c=>gm.cards[c.id]).length}/${n.length}</b></li>`}).join('')}</ul>
+     <p class="small muted" style="margin-top:8px">Doppelte Karten kannst du mit Freunden tauschen.</p></div></div>
      <div class="cards">${CARDS.map(c=>gm.cards[c.id]?cardHTML(c,{count:gm.cards[c.id]}):cardHTML(c,{locked:1})).join('')}</div>`}
   if(tab==='stempel'){const defs=stampDefs(id);const cats=[...new Set(defs.map(d=>d.k))];
     body=cats.map(k=>`<h3 style="margin-top:18px">${esc(k)}</h3><div class="stamps">${defs.filter(d=>d.k===k).map(d=>{const on=gm.stamps[d.id];return `<button class="stampc stampbook" data-act="stampInfo" data-arg="${esc(d.id)}">${stampSVG(d,!!on,96)}<b>${esc(d.n)}</b>${on?`<span class="small muted">${new Date(on.at).toLocaleDateString('de-DE')}</span>`:`<span class="small muted">${esc(d.d)}</span>`}</button>`}).join('')}</div>`).join('')}
@@ -1469,10 +1498,11 @@ ACT.samTab=el=>{S.samTab=el.dataset.arg;if(S.route!=='sammeln')go('sammeln');els
 ACT.stampInfo=el=>{const id=me()||S.tkid;const d=stampDefs(id).find(x=>x.id===el.dataset.arg);const on=game(id).stamps[d.id];sheet(`<div style="text-align:center">${stampSVG(d,!!on,170)}<h2>${esc(d.n)}</h2><p>${esc(d.d||'Von deiner Trainerin vergeben.')}</p><p class="muted">${on?'Bekommen am '+new Date(on.at).toLocaleDateString('de-DE'):'Noch nicht geschafft'} · ${d.p||1} ${(d.p||1)===1?'Kristall':'Kristalle'}</p></div>`)};
 ACT.card=el=>{const c=CARDS.find(x=>x.id===el.dataset.card);const owner=me()||S.tkid;const n=owner?game(owner).cards[c.id]||0:0;
   sheet(`<div class="card big" data-r="${c.r}" style="--tc:${TYPES[c.t].c}">${cardHTML(c,{count:n}).replace(/^<button[^>]*>/,'').replace(/<\/button>$/,'')}</div><p style="margin-top:14px"><b>Wusstest du?</b> ${esc(c.f)}</p><p class="small muted">Spezialzug „${esc(c.m)}“ · ${RAR[c.r].n} · ${n?'Du hast '+n+'×':'Noch nicht in deinem Album'}</p>`)};
-ACT.openPackUI=()=>sheet(`<div style="text-align:center"><h2>Kartenpäckchen</h2><p>Tippe auf das Päckchen!</p><button class="pack" data-act="doOpen" aria-label="Päckchen öffnen">Gipfel-<br>karten<svg width="60" height="60" viewBox="20 20 160 150">${drawMonkey(['#8a5a3b','#f2d2b0'])}</svg></button><p class="muted" style="margin-top:12px">Noch ${packsAvail(me())} übrig</p></div>`);
-ACT.doOpen=async()=>{const got=await openPack(me());if(!got.length)return sheet('');
-  sheet(`<h2 style="text-align:center">Neue Karten!</h2><div class="reveal">${got.map((g,i)=>{const c=CARDS.find(x=>x.id===g.id);return `<div class="pop" style="position:relative;animation-delay:${i*.25}s">${g.isNew?'<span class="new">NEU</span>':''}${cardHTML(c)}</div>`}).join('')}</div>
-  <div class="row" style="justify-content:center;margin-top:16px">${packsAvail(me())-0>0?`<button class="btn gold" data-act="openPackUI">${ic('gift')} Noch eins!</button>`:''}<button class="btn ghost" data-act="close">Fertig</button></div>`);setTimeout(()=>syncStamps(me(),true),2500)};
+ACT.openPackUI=el=>{const sp=el&&el.dataset&&el.dataset.arg==='special';const left=sp?specialAvail(me()):packsAvail(me());
+  sheet(`<div style="text-align:center"><h2>${sp?'Gipfel-Booster':'Kartenpäckchen'}</h2><p>${sp?'Für 4 Wochen Tagebuch am Stück! Hier stecken viel öfter 3-, 4- und 5-Sterne-Karten drin.':'Tippe auf das Päckchen!'}</p><button class="pack ${sp?'special':''}" data-act="doOpen" data-arg="${sp?'special':''}" aria-label="Öffnen">${sp?'Gipfel-<br>Booster':'Gipfel-<br>karten'}<svg width="60" height="60" viewBox="20 20 160 150">${drawMonkey(sp?['#e0a400','#fff1b8']:['#8a5a3b','#f2d2b0'],sp?{gold:1}:{})}</svg></button><p class="muted" style="margin-top:12px">Noch ${left} übrig</p></div>`)};
+ACT.doOpen=async el=>{const sp=el.dataset.arg==='special';const before=sp?specialAvail(me()):packsAvail(me());const got=await openPack(me(),sp);if(!got.length)return sheet('');const more=before-1;
+  sheet(`<h2 style="text-align:center">Neue Karten!</h2><div class="reveal" style="grid-template-columns:repeat(${got.length},minmax(0,1fr));max-width:${got.length*220}px;margin:0 auto">${got.map((g,i)=>{const c=CARDS.find(x=>x.id===g.id);return `<div class="pop" style="position:relative;animation-delay:${i*.25}s">${g.isNew?'<span class="new">NEU</span>':''}${cardHTML(c)}</div>`}).join('')}</div>
+  <div class="row" style="justify-content:center;margin-top:16px">${more>0?`<button class="btn gold" data-act="openPackUI" data-arg="${sp?'special':''}">${ic('gift')} Noch eins!</button>`:''}<button class="btn ghost" data-act="close">Fertig</button></div>`);setTimeout(()=>syncStamps(me(),true),2500)};
 
 /* Freunde & Tauschen */
 const fid=(a,b)=>[a,b].sort().join('__');

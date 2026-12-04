@@ -98,6 +98,14 @@ ACT.logout=()=>{S.me=null;try{sessionStorage.removeItem('kt_me')}catch(e){}go(''
 
 /* ---------- Basislager ---------- */
 function typeChip(t){const m={'Belastung':'load','Entlastung':'easy','Wettkampfwoche':'comp','Letzte harte Woche':'hard','Ferien':'fer','Übergang':'easy'};return t?`<span class="chip ${m[t]||''}">${esc(t)}</span>`:''}
+function rewardsBox(id,compact){const cl=crystalsLeft(id),packs=packsAvail(id),sp=specialAvail(id),wr=weekRun(id);const nx=nextStamps(id,compact?2:4);
+  return `<div class="panel stampbook"><h3>${ic('gift')} So verdienst du Päckchen</h3>
+  <div class="spread small"><b>Kristalle fürs nächste Päckchen</b><span>${cl} von ${PACK_COST}</span></div><div class="bar" style="margin:4px 0 10px"><i style="width:${cl/PACK_COST*100}%;background:var(--lead)"></i></div>
+  <ul class="list small">${nx.map(x=>`<li style="align-items:center"><span style="flex:1"><b>${esc(x.s.n)}</b>: ${esc(x.txt)}</span><span class="chip">+${x.s.p} ${x.s.p===1?'Kristall':'Kristalle'}</span></li>`).join('')||'<li class="muted">Alle Meilensteine geschafft!</li>'}</ul>
+  <h4 style="margin-top:14px">Gipfel-Booster: 4 Wochen am Stück</h4>
+  <div class="row" style="gap:6px;margin:4px 0">${[0,1,2,3].map(i=>`<span title="Woche ${i+1}" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;${i<wr.run?'background:var(--gold);color:#3a2a00':'border:2px dashed var(--line);color:var(--muted)'}">${i+1}</span>`).join('')}<span class="small" style="margin-left:6px">${wr.run} von 4 Wochen</span></div>
+  <p class="small" style="margin:4px 0 0">Schreib in jeder Trainingswoche mindestens einen Eintrag. Nach 4 Wochen gibt es einen Gipfel-Booster mit viel höherer Chance auf 3-, 4- und 5-Sterne-Karten. Ferienwochen zählen nicht mit. ${wr.thisWeek?'<b>Diese Woche hast du schon.</b>':'<b>Diese Woche fehlt noch ein Eintrag.</b>'}</p>
+  <div class="row" style="margin-top:12px">${packs>0?`<button class="btn gold" data-act="openPackUI">${ic('gift')} ${packs} Päckchen öffnen</button>`:''}${sp>0?`<button class="btn gold" data-act="openPackUI" data-arg="special" style="background:linear-gradient(135deg,#ffc93c,#ff6fb5,#8a5cd6);color:#fff;border-color:#8a5cd6">${ic('star')} ${sp} Gipfel-Booster öffnen</button>`:''}</div></div>`}
 function viewBasis(){
   const id=me();const k=S.kids[id];if(!k)return '';
   const nt=nextTraining();const lt=lastTraining();const es=S.entries[id]||[];
@@ -119,8 +127,8 @@ function viewBasis(){
      <button class="btn sm ghost" style="margin-top:10px" data-act="packliste">${ic('check',16)} Packliste</button></div>
    <div class="panel"><h3>${ic('target')} Mein Fokus</h3>${(g.focus||[]).length?(g.focus||[]).map(a=>{const ax=AXES.find(x=>x.id===a);const tp=TECH.find(t=>t.id===(AXIS_TIPS[a]||[])[0]);return `<div style="margin-bottom:10px"><b>${ax?ax.n:a}</b>${tp?`<br><span class="small">Übung: ${esc(tp.drills[0])}</span>`:''}</div>`}).join(''):`<p>Wähle 2 Dinge, die du besser machen willst.</p><button class="btn sm" data-act="go" data-arg="ziele">Fokus wählen</button>`}
      ${g.vision?`<p class="small muted" style="margin-top:8px">Mein Gipfel: „${esc(g.vision)}“</p>`:''}</div>
-   <div class="panel stampbook"><h3>${ic('star')} Stempelheft</h3><p><b>${earned.length}</b> von ${defs.length} Stempeln</p><div class="row">${earned.slice(-3).map(s=>stampSVG(s,true,64)).join('')||'<span class="muted">Noch keine. Schreib deinen ersten Eintrag!</span>'}</div>
-     ${packs>0?`<button class="btn gold" style="margin-top:12px" data-act="openPackUI">${ic('gift')} ${packs} ${packs===1?'Päckchen':'Päckchen'} öffnen!</button>`:`<p class="small muted" style="margin-top:10px">Stempel bringen Kristalle. Für 2 Kristalle gibt es ein Kartenpäckchen (${crystalsLeft(id)} von 2).</p>`}</div>
+   <div class="panel"><h3>${ic('star')} Stempelheft</h3><p><b>${earned.length}</b> von ${defs.length} Stempeln</p><div class="row">${earned.slice(-3).map(s=>stampSVG(s,true,64)).join('')||'<span class="muted">Noch keine. Schreib deinen ersten Eintrag!</span>'}</div><button class="btn sm ghost" style="margin-top:10px" data-act="samTab" data-arg="stempel">Zum Stempelheft</button></div>
+   ${rewardsBox(id,true)}
    <div class="panel"><h3>${ic('bolt')} Challenge</h3>${chs.length?chs.map(([cid,c])=>`<div style="margin-bottom:10px"><b>${esc(c.title)}</b><br><span class="small">${esc(c.desc)}</span><br><span class="small muted">bis ${fmt(c.to)}</span> ${(c.done||{})[id]?'<span class="chip easy">geschafft</span>':'<span class="chip">offen</span>'}</div>`).join(''):'<p class="muted">Gerade keine Challenge. Deine Trainerin denkt sich bestimmt bald eine aus!</p>'}</div>
    <div class="panel"><h3>${ic('rope')} Post für dich</h3>${notes.map(e=>`<div class="coachnote">${avatar('monkey','#ffc93c',36)}<div><b>Trainerin</b> zu ${fmt(e.date)}:<br>${esc(e.coach.text)}</div></div>`).join('')}
      ${reqs.map(f=>`<p>${kidAv(f.from,28)} <b>${esc(kidName(f.from))}</b> möchte mit dir befreundet sein. <button class="btn sm" data-act="friendOk" data-arg="${esc(f.id)}">Annehmen</button></p>`).join('')}

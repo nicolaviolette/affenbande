@@ -264,3 +264,6 @@ details summary{cursor:pointer;min-height:32px}
 .field>small{font-size:14px;margin-top:-4px}
 .fig{position:relative}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.card[data-r="5"] .card-in{border:5px solid transparent;background:linear-gradient(135deg,#fff,#f3eaff 45%,#e6fbff) padding-box,conic-gradient(#ff6fb5,#ffc93c,#2f9e6a,#1f8fd0,#8a5cd6,#ff6fb5) border-box;box-shadow:0 0 0 2px #fff,0 4px 0 rgba(0,0,0,.18)}
+.card[data-r="5"] .stars{color:#8a5cd6}
+.pack.special{background:linear-gradient(160deg,#8a5cd6,#ff6fb5 55%,#ffc93c)}
